@@ -191,6 +191,9 @@ export class Interaction {
   }
 
   setTool(tool) {
+    // Drawing only works in Chassis > Build, so a shortcut or button used elsewhere opens it.
+    const drawing = ['node', 'tube', 'split'].includes(tool);
+    if (drawing && (this.ui.tab !== 'chassis' || this.ui.chassisMode !== 'build')) this.store.setUI({ tab: 'chassis', chassisMode: 'build' });
     this.store.setUI({ tool, drawing: tool === 'tube' ? { from: null } : null, measure: tool === 'measure' ? this.ui.measure : null });
     this.overlays.setPreview(null);
     this.overlays.setWorkPlane(this.ui.workPlane, tool === 'tube' || tool === 'node');
@@ -495,11 +498,7 @@ export class Interaction {
     if (k === 'escape') { this.cancel(); return; }
     if (k === 'delete' || k === 'backspace') { if (deleteSelection(this.store)) e.preventDefault(); return; }
     const chassisTool = { v: 'select', n: 'node', t: 'tube', s: 'split', m: 'measure' }[k];
-    if (chassisTool) {
-      if (chassisTool !== 'select' && chassisTool !== 'measure' && this.ui.tab !== 'chassis') this.store.setUI({ tab: 'chassis' });
-      this.setTool(chassisTool);
-      return;
-    }
+    if (chassisTool) { this.setTool(chassisTool); return; }
     if (k === 'w') { this.store.setUI({ gizmoMode: 'translate' }); this.syncGizmo(); return; }
     if (k === 'e') { this.store.setUI({ gizmoMode: 'rotate' }); this.syncGizmo(); return; }
     if (k === 'r') {

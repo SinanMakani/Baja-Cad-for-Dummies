@@ -399,7 +399,7 @@ input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0;
 .dock-notes { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tool-hint, .readout { padding: 4px 11px; border-radius: 7px; background: var(--fg); color: var(--bg); font-size: 13px; text-align: center; }
 .readout { background: var(--raise); color: var(--fg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: pre-wrap; }
-.legend { position: absolute; z-index: 2; left: 10px; bottom: 14px; display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--scene-bg) 88%, transparent); font-size: 13px; color: var(--fg-muted); pointer-events: none; }
+.legend { position: absolute; z-index: 2; left: 12px; top: 58px; display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-radius: 6px; background: var(--scene-bg); font-size: 13px; color: var(--fg-muted); pointer-events: none; }
 .legend .lg i { width: 10px; height: 10px; border-radius: 3px; }
 .legend .lg-title { color: var(--fg); font-weight: 600; }
 .legend i.c-primary { background: var(--c-chassis); }
@@ -546,7 +546,6 @@ input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0;
 @media (max-width: 1100px) {
   .tools .bar-btn { padding: 4px 10px; }
   .tools .bar-btn span { display: none; }
-  .legend { bottom: 66px; }
 }
 @media (max-width: 860px) {
   body { overflow: auto; }
@@ -579,6 +578,7 @@ input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0;
   .icon-btn { width: 44px; height: 44px; }
   .field { font-size: 16px; }
   .main-tabs { height: 44px; }
+  .legend { top: 72px; }
 }
 /* Less motion: keep the fades that show what changed, drop everything that moves. */
 @media (prefers-reduced-motion: reduce) {
