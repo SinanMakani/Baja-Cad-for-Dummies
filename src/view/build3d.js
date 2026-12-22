@@ -361,10 +361,10 @@ export class Builder {
     // length × width × height is listed in the inspector summary instead.
     const s = A.susp, z = 0.05;
     const yOut = -(Math.max(s.trackF, s.trackR) / 2 + 10);
-    dim(new THREE.Vector3(s.rearX, yOut, z), new THREE.Vector3(s.frontX, yOut, z), `Wheelbase ${fmtLen(s.wheelbase)}`, new THREE.Vector3(0, -1, 0));
+    dim(new THREE.Vector3(s.rearX, yOut, z), new THREE.Vector3(s.frontX, yOut, z), `Wheelbase ${fmtLen(s.wheelbase, { precision: 1 })}`, new THREE.Vector3(0, -1, 0));
     const fx = (A.dims?.box.max.x ?? s.frontX + 12) + 8, rx = (A.dims?.box.min.x ?? s.rearX - 12) - 8;
-    dim(new THREE.Vector3(fx, -s.trackF / 2, z), new THREE.Vector3(fx, s.trackF / 2, z), `Front track ${fmtLen(s.trackF)}`, new THREE.Vector3(1, 0, 0));
-    dim(new THREE.Vector3(rx, -s.trackR / 2, z), new THREE.Vector3(rx, s.trackR / 2, z), `Rear track ${fmtLen(s.trackR)}`, new THREE.Vector3(-1, 0, 0));
+    dim(new THREE.Vector3(fx, -s.trackF / 2, z), new THREE.Vector3(fx, s.trackF / 2, z), `Front track ${fmtLen(s.trackF, { precision: 1 })}`, new THREE.Vector3(1, 0, 0));
+    dim(new THREE.Vector3(rx, -s.trackR / 2, z), new THREE.Vector3(rx, s.trackR / 2, z), `Rear track ${fmtLen(s.trackR, { precision: 1 })}`, new THREE.Vector3(-1, 0, 0));
   }
 
   // ------------------------------------------------------------ visual state

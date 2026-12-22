@@ -10,7 +10,7 @@ registerCheck({
   run(st) {
     const out = [];
     const need = [
-      ['seat', 'warning', 'No seat', 'Add a seat (Ergonomics ▸ Seats). The driver model and all ergonomics checks start from the seat.'],
+      ['seat', 'warning', 'No seat', 'Add a seat in Ergonomics, under Cockpit. The driver model and all ergonomics checks start from the seat.'],
       ['brakePedal', 'error', 'No brake pedal', 'Add the brake pedal — brake lines route from its master cylinders.'],
       ['throttlePedal', 'warning', 'No throttle pedal', 'Add the throttle pedal — the throttle cable routes from it to the engine.'],
       ['steeringWheel', 'warning', 'No steering wheel', 'Add a steering wheel; the column connects to the rack automatically.'],
@@ -97,7 +97,7 @@ registerCheck({
       out.push({
         severity: 'warning',
         title: `${e.driver.label}'s hips (${fmtLen(f.hipWidth)}) are wider than the seat (${fmtLen(f.seatWidth)})`,
-        detail: `${f.measured ? 'Measured' : 'Estimated from height and weight:'} seated hip width. Use a wider seat (Ergonomics ▸ Seat ▸ Width), or enter the driver's measured hip width under Body measurements.`,
+        detail: `${f.measured ? 'Measured' : 'Estimated from height and weight:'} seated hip width. Use a wider seat in Ergonomics, under Cockpit, or enter the driver's measured hip width under Body measurements.`,
         targets: e.seat ? [{ kind: 'part', id: e.seat.id }] : [],
         fix: poseFix(st, e),
       });

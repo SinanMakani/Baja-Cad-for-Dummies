@@ -36,7 +36,7 @@ export function lineChart({ title, series, xLabel, yLabel, height = 150, yPad = 
     const X = (x) => L + ((x - x0) / (x1 - x0)) * (w - L - R);
     const Y = (y) => T + (1 - (y - y0) / (y1 - y0)) * (height - T - B);
     const fg = css('--fg-muted'), grid = css('--line');
-    g.font = `11px ${css('--font-mono') || 'monospace'}`;
+    g.font = `12px ${css('--font-ui') || 'sans-serif'}`;
     g.fillStyle = fg;
     g.strokeStyle = grid;
     g.lineWidth = 1;

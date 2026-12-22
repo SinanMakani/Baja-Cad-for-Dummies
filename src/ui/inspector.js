@@ -1,7 +1,7 @@
 // Right-hand inspector: details, measurements, specs and exact editing for
 // whatever is selected. With nothing selected it shows the vehicle summary.
 import { h, icon, iconBtn, toast, promptDialog } from './dom.js';
-import { numField, selectField, checkField, row, section, kv, pill, xyzRow, textField } from './fields.js';
+import { numField, selectField, checkField, row, section, segmented, kv, pill, xyzRow, textField } from './fields.js';
 import { memberInfo, jointInfo, setMemberLength, setMemberDirection, setJointAngle, moveNode, splitMember, ensureMirrorNode } from '../systems/chassis.js';
 import { MEMBER_ROLES, primaryEquivalency, secondaryOk, roleInfo, profileProps } from '../catalog/materials.js';
 import { getDef, paramsOf, specsOf, weightOf, envelopeOf, CATEGORIES } from '../catalog/index.js';
@@ -20,39 +20,34 @@ function header(title, sub, pills = [], actions = []) {
 
 // ------------------------------------------------------------------ summary
 function renderSummary(ctx) {
-  const { store, analysis, issues } = ctx;
-  const A = analysis();
-  const st = store.state;
-  const m = A.mass;
-  const counts = { error: 0, warning: 0, info: 0 };
-  for (const i of issues()) counts[i.severity]++;
+  const A = ctx.analysis();
+  const m = A.mass, one = { precision: 1 };
   const cats = m ? Object.entries(m.byCat).sort((a, b) => b[1] - a[1]) : [];
   const maxCat = Math.max(1, ...cats.map((c) => c[1]));
   return h('div', { class: 'insp' },
-    header(st.meta.name || 'Untitled', 'Vehicle summary · nothing selected'),
-    h('div', { class: 'stat-grid' },
-      stat('Weight (no driver)', m ? fmtWeight(m.dryWeight, 0) : '—'),
-      stat('With driver', m && m.includeDriver ? fmtWeight(m.total, 0) : '—'),
-      stat('CG height', m ? fmtLen(m.cg.z, { precision: 1 }) : '—'),
-      stat('Front / rear', m?.frontPct != null ? `${m.frontPct.toFixed(0)} / ${(100 - m.frontPct).toFixed(0)}` : '—')),
-    h('div', { class: 'issue-mini' },
-      h('span', { class: `sev error ${counts.error ? '' : 'zero'}` }, `${counts.error} errors`),
-      h('span', { class: `sev warning ${counts.warning ? '' : 'zero'}` }, `${counts.warning} warnings`),
-      h('span', { class: 'sev info zero' }, `${counts.info} notes`)),
-    section('Dimensions', kv([
-      A.susp ? ['Wheelbase', fmtLen(A.susp.wheelbase)] : null,
-      A.susp ? ['Track F / R', `${fmtLen(A.susp.trackF)} / ${fmtLen(A.susp.trackR)}`] : null,
-      A.dims ? ['Overall L × W × H', `${fmtLen(A.dims.length, { precision: 1 })} × ${fmtLen(A.dims.width, { precision: 1 })} × ${fmtLen(A.dims.height, { precision: 1 })}`] : null,
-      m ? ['CG (X, Y, Z)', `${fmtLen(m.cg.x, { precision: 1 })}, ${fmtLen(m.cg.y, { precision: 1 })}, ${fmtLen(m.cg.z, { precision: 1 })}`] : null,
-    ]), { id: 'sum-dims' }),
-    cats.length ? section('Weight breakdown', h('div', { class: 'bars' }, cats.map(([k, w]) => h('div', { class: 'bar-row' },
-      h('span', { class: 'bar-label' }, k === 'driver' ? 'Driver' : catLabel(k)),
-      h('span', { class: 'bar' }, h('i', { class: `c-${k}`, style: { width: `${(w / maxCat) * 100}%` } })),
-      h('span', { class: 'bar-val num' }, fmtWeight(w, 1))))), { id: 'sum-weight' }) : null,
-    h('p', { class: 'muted small' }, 'Click any tube, joint, hardpoint or part to see its measurements and specs here.'));
+    m ? h('div', { class: 'lead-stat' }, h('strong', {}, fmtWeight(m.dryWeight, 0)), m.byCat.driver ? h('span', {}, 'without driver') : null) : null,
+    kv([
+      m?.includeDriver && m.total - m.dryWeight > 0.5 ? ['With driver', fmtWeight(m.total, 0)] : null,
+      m?.frontPct != null ? ['Front / rear weight', `${m.frontPct.toFixed(0)} / ${(100 - m.frontPct).toFixed(0)}%`] : null,
+      m ? ['CG height', fmtLen(m.cg.z, one)] : null,
+      m ? ['CG ahead of rear axle', fmtLen(m.cg.x, one)] : null,
+    ]),
+    A.dims || A.susp ? section('Size', kv([
+      A.dims ? ['Length', fmtLen(A.dims.length, one)] : null,
+      A.dims ? ['Width', fmtLen(A.dims.width, one)] : null,
+      A.dims ? ['Height', fmtLen(A.dims.height, one)] : null,
+      A.susp ? ['Wheelbase', fmtLen(A.susp.wheelbase, one)] : null,
+      A.susp ? ['Track, front / rear', `${fmtLen(A.susp.trackF, { precision: 1, unit: false })} / ${fmtLen(A.susp.trackR, one)}`] : null,
+    ]), { fixed: true }) : null,
+    cats.length ? section('Weight by subsystem', h('div', { class: 'bars' }, cats.map(([k, w]) => h('div', { class: 'bar-row' },
+      h('span', {}, k === 'driver' ? 'Driver' : k === 'hardware' ? 'Hardware' : catLabel(k)),
+      h('span', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: { width: `${(w / maxCat) * 100}%` } })),
+      h('span', { class: 'num' }, fmtWeight(w, 1))))), { fixed: true }) : null,
+    h('p', { class: 'muted' }, 'Click anything in the 3D view to edit it here.'));
 }
 
-const stat = (label, value) => h('div', { class: 'stat' }, h('div', { class: 'stat-val' }, value), h('div', { class: 'stat-label' }, label));
+const stat = (label, value) => [label, value];
+const stats = (...rows) => kv(rows);
 
 // ------------------------------------------------------------------ member
 function renderMember(ctx, sel) {
@@ -70,49 +65,47 @@ function renderMember(ctx, sel) {
     const j = jointInfo(st, nodeId);
     return j.pairs.filter((p) => p.m1 === sel.id || p.m2 === sel.id).map((p) => {
       const other = p.m1 === sel.id ? p.m2 : p.m1;
-      return h('li', {}, h('button', { class: 'link mono', type: 'button', onclick: () => store.select({ kind: 'member', id: other }) }, other), ` ${fmtAngle(p.angle)}`, h('span', { class: 'muted' }, ` (bend ${fmtAngle(p.bend)})`));
+      return h('li', {}, h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: other }) }, other), ` ${fmtAngle(p.angle)}`, h('span', { class: 'muted' }, ` (bend ${fmtAngle(p.bend)})`));
     });
   };
   const pr = i.props;
   const active = ctx.stressView?.refreshActive();
   const sr = active?.c.res.members[sel.id];
-  const stressSec = sr ? section(`Stress · ${active.c.name}`, kv([
-    ['Factor of safety · yield', fmtNum(sr.fos, 2), sr.fos >= active.run.settings.fosYield ? 'ok' : 'bad'],
-    ['Factor of safety · buckling', Number.isFinite(sr.fosBuckling) ? fmtNum(sr.fosBuckling, 2) : 'in tension', sr.fosBuckling >= active.run.settings.fosBuckling ? 'ok' : 'bad'],
-    ['Von Mises stress', `${fmtNum(sr.vm / 1000, 1)} ksi of ${fmtNum(sr.Sy / 1000, 1)} ksi yield`],
-    ['Axial force', `${fmtNum(Math.abs(sr.N), 0)} lbf ${sr.N < 0 ? 'compression' : 'tension'}`],
-    ['Peak bending moment', `${fmtNum(sr.M, 0)} lb·in (${fmtNum(sr.sigmaBend / 1000, 1)} ksi)`],
+  const stressSec = sr ? section(active.c.name, kv([
+    ['Safety factor, yield', fmtNum(sr.fos, 2), sr.fos >= active.run.settings.fosYield ? 'ok' : 'bad'],
+    ['Safety factor, buckling', Number.isFinite(sr.fosBuckling) ? fmtNum(sr.fosBuckling, 2) : 'in tension', sr.fosBuckling >= active.run.settings.fosBuckling ? 'ok' : 'bad'],
+    ['Stress', `${fmtNum(sr.vm / 1000, 1)} of ${fmtNum(sr.Sy / 1000, 1)} ksi`],
+    [sr.N < 0 ? 'Compression' : 'Tension', `${fmtNum(Math.abs(sr.N), 0)} lbf`],
+    ['Bending', `${fmtNum(sr.M, 0)} lb·in`],
     ['Torsion', `${fmtNum(sr.T, 0)} lb·in`],
-    sr.N < 0 ? ['Euler buckling load', `${fmtNum(sr.Pcr, 0)} lbf`] : null,
-  ]), { id: 'insp-m-stress' }) : null;
+    sr.N < 0 ? ['Buckles at', `${fmtNum(sr.Pcr, 0)} lbf`] : null,
+  ]), { fixed: true }) : null;
   return h('div', { class: 'insp' },
-    header(`Tube ${sel.id}`, `${role.label}`, [role.primary ? pill('Primary', 'accent') : pill('Secondary'), role.primary ? pill(eq.ok ? 'Meets 1018 equivalency' : 'Below equivalency', eq.ok ? 'ok' : 'bad') : pill(secondaryOk(i.profile) ? 'Secondary OK' : 'Below secondary min', secondaryOk(i.profile) ? 'ok' : 'warn')],
-      [iconBtn('target', 'Focus (F)', () => interaction.focusSelection()), iconBtn('trash', 'Delete tube (Del)', () => deleteSelection(store))]),
-    h('div', { class: 'stat-grid' }, stat('Length', fmtLen(i.length)), stat('Weight', fmtWeight(i.weight, 2)), stat('Elevation', fmtAngle(i.el)), stat('Plan angle', fmtAngle(i.az))),
+    header(`Tube ${sel.id}`, `${role.label}`, [role.primary ? pill(eq.ok ? 'Meets primary rules' : 'Too weak for a primary tube', eq.ok ? 'ok' : 'bad') : pill(secondaryOk(i.profile) ? 'Meets secondary rules' : 'Below the secondary minimum', secondaryOk(i.profile) ? 'ok' : 'warn')],
+      [iconBtn('target', 'Zoom to it (F)', () => interaction.focusSelection()), iconBtn('trash', 'Delete tube (Del)', () => deleteSelection(store))]),
+    stats(stat('Weight', fmtWeight(i.weight, 2))),
     stressSec,
-    section('Edit', h('div', { class: 'stack' },
-      row('Role', selectField({ id: 'm-role', value: i.m.role, options: MEMBER_ROLES.map((r) => ({ value: r.key, label: `${r.label}${r.primary ? ' (primary)' : ''}` })), onChange: (v) => set('Tube role', (s) => { s.chassis.members[sel.id].role = v; const p = s.chassis.members[sel.id].pair; if (mirror && p && s.chassis.members[p]) s.chassis.members[p].role = v; }) })),
-      row('Profile', selectField({ id: 'm-prof', value: i.m.profile, options: Object.entries(st.chassis.profiles).map(([value, p]) => ({ value, label: p.name })), onChange: (v) => set('Tube profile', (s) => { s.chassis.members[sel.id].profile = v; const p = s.chassis.members[sel.id].pair; if (mirror && p && s.chassis.members[p]) s.chassis.members[p].profile = v; }) })),
-      row('Keep fixed', h('div', { class: 'seg' }, ['a', 'b'].map((k) => h('button', { type: 'button', class: `seg-btn ${anchor === k ? 'active' : ''}`, onclick: () => store.setUI({ lengthAnchor: k }) }, `End ${k.toUpperCase()} (${k === 'a' ? i.m.a : i.m.b})`)))),
-      row('Length', numField({ id: 'm-len', value: i.length, step: 0.125, onCommit: (v) => v > 0 && set('Tube length', (s) => setMemberLength(s, sel.id, v, anchor, { mirror })) }), { hint: 'Moves the other end along the tube axis' }),
-      h('div', { class: 'grid2' },
-        row('Elevation', numField({ id: 'm-el', value: i.el, kind: 'ang', step: 1, onCommit: (v) => set('Tube angle', (s) => setMemberDirection(s, sel.id, anchor === 'a' ? i.az : i.az + 180, anchor === 'a' ? v : -v, anchor, { mirror })) })),
-        row('Plan angle', numField({ id: 'm-az', value: i.az, kind: 'ang', step: 1, onCommit: (v) => set('Tube angle', (s) => setMemberDirection(s, sel.id, anchor === 'a' ? v : v + 180, anchor === 'a' ? i.el : -i.el, anchor, { mirror })) }))),
-      h('p', { class: 'muted small' }, 'Angles run from end A to end B: elevation up from horizontal, plan angle from +X (forward) toward +Y (left).'),
+    section('Tube', h('div', { class: 'stack' },
+      row('Role', selectField({ id: 'm-role', value: i.m.role, options: MEMBER_ROLES.map((r) => ({ value: r.key, label: r.label })), onChange: (v) => set('Tube role', (s) => { s.chassis.members[sel.id].role = v; const p = s.chassis.members[sel.id].pair; if (mirror && p && s.chassis.members[p]) s.chassis.members[p].role = v; }) })),
+      row('Size', selectField({ id: 'm-prof', value: i.m.profile, options: Object.entries(st.chassis.profiles).map(([value, p]) => ({ value, label: p.name })), onChange: (v) => set('Tube profile', (s) => { s.chassis.members[sel.id].profile = v; const p = s.chassis.members[sel.id].pair; if (mirror && p && s.chassis.members[p]) s.chassis.members[p].profile = v; }) })),
+      row('Length', numField({ id: 'm-len', value: i.length, step: 0.125, onCommit: (v) => v > 0 && set('Tube length', (s) => setMemberLength(s, sel.id, v, anchor, { mirror })) })),
+        row('Elevation', numField({ id: 'm-el', value: i.el, kind: 'ang', step: 1, onCommit: (v) => set('Tube angle', (s) => setMemberDirection(s, sel.id, anchor === 'a' ? i.az : i.az + 180, anchor === 'a' ? v : -v, anchor, { mirror })) }), { tip: 'Up from horizontal' }),
+        row('Plan angle', numField({ id: 'm-az', value: i.az, kind: 'ang', step: 1, onCommit: (v) => set('Tube angle', (s) => setMemberDirection(s, sel.id, anchor === 'a' ? v : v + 180, anchor === 'a' ? i.el : -i.el, anchor, { mirror })) }), { tip: '0° points forward, 90° left' }),
+      row('Hold still', segmented({ label: 'End that stays put', value: anchor, options: [{ value: 'a', label: i.m.a }, { value: 'b', label: i.m.b }], onChange: (v) => store.setUI({ lengthAnchor: v }) }), { tip: 'The other end moves when you change length or angle' }),
       h('div', { class: 'btn-row wrap' },
-        h('button', { class: 'btn tiny', type: 'button', onclick: () => { let nid; set(`Split ${sel.id}`, (s) => { nid = splitMember(s, sel.id, 0.5, { mirror }); }); store.select({ kind: 'node', id: nid }); } }, 'Split at middle'),
-        i.m.pair && st.chassis.members[i.m.pair] ? h('button', { class: 'btn tiny', type: 'button', onclick: () => store.select({ kind: 'member', id: i.m.pair }) }, `Mirror twin ${i.m.pair}`) : null),
-    ), { id: 'insp-m-edit' }),
-    section('Views', kv([['Side view (XZ) angle', fmtAngle(i.sideAngle)], ['Top view (XY) angle', fmtAngle(i.topAngle)], ['Front view (YZ) angle', fmtAngle(i.frontAngle)], ['ΔX · ΔY · ΔZ', `${fmtLen(i.B.x - i.A.x)} · ${fmtLen(i.B.y - i.A.y)} · ${fmtLen(i.B.z - i.A.z)}`]]), { id: 'insp-m-views', open: false }),
-    section('Joints (coping angles)', h('div', { class: 'stack' },
-      h('div', {}, h('b', {}, 'End A '), h('button', { class: 'link mono', type: 'button', onclick: () => store.select({ kind: 'node', id: i.m.a }) }, i.m.a), h('ul', { class: 'plain' }, endRows(i.m.a))),
-      h('div', {}, h('b', {}, 'End B '), h('button', { class: 'link mono', type: 'button', onclick: () => store.select({ kind: 'node', id: i.m.b }) }, i.m.b), h('ul', { class: 'plain' }, endRows(i.m.b)))), { id: 'insp-m-joints' }),
-    section('Tube & material', kv([
-      ['Profile', i.profile.name], ['Material', pr.mat.name], ['OD × wall (ID)', `${fmtLen(i.profile.od)} × ${fmtLen(i.profile.wall)} (${fmtLen(pr.id)})`],
-      ['Area', `${fmtNum(pr.A, 4)} in²`], ['Moment of inertia I', `${fmtNum(pr.I, 5)} in⁴`], ['Weight per foot', `${fmtNum(pr.linearWeight * 12, 3)} lb/ft`],
-      ['Bending stiffness EI', `${fmtNum(pr.EI / 1e3, 0)} kip·in² (${fmtPct(eq.stiffRatio * 100)} of 1018 baseline)`, eq.stiffOk ? 'ok' : 'warn'],
-      ['Yield moment', `${fmtNum(pr.Mb, 0)} lb·in (${fmtPct(eq.strengthRatio * 100)} of baseline)`, eq.strengthOk ? 'ok' : 'warn'],
-    ]), { id: 'insp-m-mat' }));
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => { let nid; set(`Split ${sel.id}`, (s) => { nid = splitMember(s, sel.id, 0.5, { mirror }); }); store.select({ kind: 'node', id: nid }); } }, 'Split in half'),
+        i.m.pair && st.chassis.members[i.m.pair] ? h('button', { class: 'btn tiny', type: 'button', onclick: () => store.select({ kind: 'member', id: i.m.pair }) }, `Go to twin ${i.m.pair}`) : null),
+    ), { fixed: true }),
+    section('Angles by view', kv([['Side', fmtAngle(i.sideAngle)], ['Top', fmtAngle(i.topAngle)], ['Front', fmtAngle(i.frontAngle)], ['Forward', fmtLen(i.B.x - i.A.x)], ['Left', fmtLen(i.B.y - i.A.y)], ['Up', fmtLen(i.B.z - i.A.z)]]), { id: 'insp-m-views', open: false }),
+    section('Coping angles', h('div', { class: 'stack' },
+      h('div', {}, h('span', { class: 'muted' }, 'At '), h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'node', id: i.m.a }) }, i.m.a), h('ul', { class: 'plain' }, endRows(i.m.a))),
+      h('div', {}, h('span', { class: 'muted' }, 'At '), h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'node', id: i.m.b }) }, i.m.b), h('ul', { class: 'plain' }, endRows(i.m.b)))), { id: 'insp-m-joints', open: false }),
+    section('Material', kv([
+      ['Material', pr.mat.name], ['Outside diameter', fmtLen(i.profile.od)], ['Wall', fmtLen(i.profile.wall)], ['Inside diameter', fmtLen(pr.id)],
+      ['Area', `${fmtNum(pr.A, 4)} in²`], ['Moment of inertia', `${fmtNum(pr.I, 5)} in⁴`], ['Weight per foot', `${fmtNum(pr.linearWeight * 12, 3)} lb/ft`],
+      ['Bending stiffness', `${fmtNum(pr.EI / 1e3, 0)} kip·in²`], ['Stiffness vs rule tube', fmtPct(eq.stiffRatio * 100), eq.stiffOk ? 'ok' : 'warn'],
+      ['Yield moment', `${fmtNum(pr.Mb, 0)} lb·in`], ['Strength vs rule tube', fmtPct(eq.strengthRatio * 100), eq.strengthOk ? 'ok' : 'warn'],
+    ]), { id: 'insp-m-mat', open: false }));
 }
 
 function renderMembers(ctx, ids) {
@@ -122,12 +115,12 @@ function renderMembers(ctx, ids) {
   const total = infos.reduce((s, i) => s + i.length, 0), w = infos.reduce((s, i) => s + i.weight, 0);
   return h('div', { class: 'insp' },
     header(`${ids.length} tubes selected`, 'Shift+click to add or remove tubes', [], [iconBtn('trash', 'Delete selected tubes', () => deleteSelection(store))]),
-    h('div', { class: 'stat-grid' }, stat('Total length', fmtLen(total, { precision: 1 })), stat('Weight', fmtWeight(w, 1))),
+    stats(stat('Total length', fmtLen(total, { precision: 1 })), stat('Weight', fmtWeight(w, 1))),
     section('Set for all', h('div', { class: 'stack' },
       row('Role', selectField({ id: 'mm-role', value: '', options: [{ value: '', label: '—' }, ...MEMBER_ROLES.map((r) => ({ value: r.key, label: r.label }))], onChange: (v) => v && store.commit('Tube roles', (s) => ids.forEach((id) => { s.chassis.members[id].role = v; })) })),
-      row('Profile', selectField({ id: 'mm-prof', value: '', options: [{ value: '', label: '—' }, ...Object.entries(st.chassis.profiles).map(([value, p]) => ({ value, label: p.name }))], onChange: (v) => v && store.commit('Tube profiles', (s) => ids.forEach((id) => { s.chassis.members[id].profile = v; })) })),
-    ), { id: 'insp-mm' }),
-    h('ul', { class: 'plain' }, infos.map((i) => h('li', {}, h('span', { class: 'mono' }, i.id), ` · ${i.m.role} · ${fmtLen(i.length)}`))));
+      row('Size', selectField({ id: 'mm-prof', value: '', options: [{ value: '', label: '—' }, ...Object.entries(st.chassis.profiles).map(([value, p]) => ({ value, label: p.name }))], onChange: (v) => v && store.commit('Tube profiles', (s) => ids.forEach((id) => { s.chassis.members[id].profile = v; })) })),
+    ), { fixed: true }),
+    h('ul', { class: 'plain' }, infos.map((i) => h('li', {}, i.id, ` · ${i.m.role} · ${fmtLen(i.length)}`))));
 }
 
 // ------------------------------------------------------------------ node
@@ -139,20 +132,20 @@ function renderNode(ctx, sel) {
   if (!j) return null;
   const lbl = st.chassis.nodeLabels?.[sel.id];
   const angleRows = j.pairs.map((p, k) => h('tr', {},
-    h('td', { class: 'mono' }, h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: p.m1 }) }, p.m1), ' ↔ ', h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: p.m2 }) }, p.m2)),
+    h('td', { style: { whiteSpace: 'nowrap' } }, h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: p.m1 }) }, p.m1), ' to ', h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: p.m2 }) }, p.m2)),
     h('td', {}, numField({ id: `ja-${k}`, value: p.angle, kind: 'ang', step: 1, onCommit: (v) => store.commit(`Joint angle at ${sel.id}`, (s) => setJointAngle(s, sel.id, p.m1, p.m2, v, { mirror })) })),
     h('td', { class: 'num muted' }, fmtAngle(p.bend))));
   return h('div', { class: 'insp' },
-    header(`Joint ${sel.id}${lbl ? ` · ${lbl}` : ''}`, `${j.members.length} tube${j.members.length === 1 ? '' : 's'} meet here`, [j.pair ? pill(`Mirror: ${j.pair}`, 'info') : Math.abs(j.p[1]) < 0.01 ? pill('On centerline') : pill('No mirror twin', 'warn')],
-      [iconBtn('target', 'Focus (F)', () => interaction.focusSelection()), iconBtn('tube', 'Start a tube from here', () => { interaction.setTool('tube'); store.setUI({ tab: 'chassis', drawing: { from: sel.id } }); }), iconBtn('trash', 'Delete joint and its tubes', () => deleteSelection(store))]),
+    header(`Joint ${sel.id}${lbl ? ` · ${lbl}` : ''}`, `${j.members.length} tube${j.members.length === 1 ? '' : 's'} meet here`, [j.pair ? pill(`Twin ${j.pair}`) : Math.abs(j.p[1]) < 0.01 ? pill('On centerline') : pill('No twin', 'warn')],
+      [iconBtn('target', 'Zoom to it (F)', () => interaction.focusSelection()), iconBtn('tube', 'Start a tube from here', () => { interaction.setTool('tube'); store.setUI({ tab: 'chassis', drawing: { from: sel.id } }); }), iconBtn('trash', 'Delete joint and its tubes', () => deleteSelection(store))]),
     section('Position', h('div', { class: 'stack' },
-      xyzRow('X · Y · Z', j.p, { idPrefix: 'node', onCommit: (p) => store.commit(`Move ${sel.id}`, (s) => moveNode(s, sel.id, p, { mirror })) }),
-      !j.pair && Math.abs(j.p[1]) > 0.01 ? h('button', { class: 'btn tiny', type: 'button', onclick: () => store.commit('Create mirror joint', (s) => ensureMirrorNode(s, sel.id)) }, icon('mirror', 12), 'Create mirror twin') : null,
-    ), { id: 'insp-n-pos' }),
+      xyzRow('', j.p, { idPrefix: 'node', onCommit: (p) => store.commit(`Move ${sel.id}`, (s) => moveNode(s, sel.id, p, { mirror })) }),
+      !j.pair && Math.abs(j.p[1]) > 0.01 ? h('button', { class: 'btn tiny', type: 'button', onclick: () => store.commit('Create mirror joint', (s) => ensureMirrorNode(s, sel.id)) }, 'Create twin') : null,
+    ), { fixed: true }),
     section('Angles between tubes', j.pairs.length ? h('div', { class: 'stack' },
-      h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Tubes'), h('th', {}, 'Included angle'), h('th', {}, 'Bend'))), h('tbody', {}, angleRows))),
-      h('p', { class: 'muted small' }, 'Type a new included angle to rotate the second tube about this joint (its far end moves). "Bend" is the bend angle if the two tubes are one bent piece.')) : h('p', { class: 'muted' }, 'Only one tube here.'), { id: 'insp-n-ang' }),
-    section('Tubes at this joint', h('ul', { class: 'plain' }, j.members.map((m) => h('li', {}, h('button', { class: 'link mono', type: 'button', onclick: () => store.select({ kind: 'member', id: m.id }) }, m.id), ` · ${roleInfo(m.role).label} · ${fmtLen(m.length)} · ${st.chassis.profiles[m.profile]?.name || ''}`))), { id: 'insp-n-tubes' }),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Tubes'), h('th', { class: 'num' }, 'Angle'), h('th', { class: 'num' }, 'Bend'))), h('tbody', {}, angleRows))),
+      h('p', { class: 'muted' }, 'Changing an angle swings the second tube. Bend is the angle to use if both are one bent piece.')) : h('p', { class: 'muted' }, 'Only one tube here.'), { id: 'insp-n-ang', open: j.pairs.length <= 6 }),
+    section('Tubes at this joint', h('ul', { class: 'plain' }, j.members.map((m) => h('li', {}, h('button', { class: 'link', type: 'button', onclick: () => store.select({ kind: 'member', id: m.id }) }, m.id), ` · ${roleInfo(m.role).label} · ${fmtLen(m.length)} · ${st.chassis.profiles[m.profile]?.name || ''}`))), { id: 'insp-n-tubes', open: false }),
     section('Label', textField({ id: 'node-label', value: lbl || '', placeholder: 'e.g. RRH-upper', onCommit: (v) => store.commit('Joint label', (s) => { s.chassis.nodeLabels ??= {}; s.chassis.nodeLabels[sel.id] = v; }) }), { id: 'insp-n-lbl', open: false }));
 }
 
@@ -188,34 +181,34 @@ function renderPart(ctx, sel) {
   const commitPos = (label) => (p) => store.commit(label, (s) => { s.parts[part.id].pos = p.map((v) => +v.toFixed(4)); });
   const commitRot = (p) => store.commit('Rotate part', (s) => { s.parts[part.id].rot = p.map((v) => +v.toFixed(3)); });
   return h('div', { class: 'insp' },
-    header(partName(part, st), def.name, [pill(catLabel(def.category), `cat-${def.category}`), locked ? pill('Auto-linked', 'info') : null, part.hidden ? pill('Hidden', 'warn') : null].filter(Boolean),
-      [iconBtn('target', 'Focus (F)', () => interaction.focusSelection()), iconBtn(part.hidden ? 'eye' : 'eyeOff', part.hidden ? 'Show' : 'Hide', () => store.commit(part.hidden ? 'Show part' : 'Hide part', (s) => { s.parts[part.id].hidden = !part.hidden; })), iconBtn('trash', 'Delete (Del)', () => deleteSelection(store))]),
-    h('div', { class: 'stat-grid' }, stat('Weight', fmtWeight(weightOf(part, def))), stat('Length', fmtLen(env.L, { precision: 2 })), stat('Width', fmtLen(env.W, { precision: 2 })), stat('Height', fmtLen(env.H, { precision: 2 }))),
+    header(partName(part, st), partName(part, st) === def.name ? null : def.name, [part.hidden ? pill('Hidden', 'warn') : null].filter(Boolean),
+      [iconBtn('target', 'Zoom to it (F)', () => interaction.focusSelection()), iconBtn(part.hidden ? 'eye' : 'eyeOff', part.hidden ? 'Show' : 'Hide', () => store.commit(part.hidden ? 'Show part' : 'Hide part', (s) => { s.parts[part.id].hidden = !part.hidden; })), iconBtn('trash', 'Delete (Del)', () => deleteSelection(store))]),
+    stats(stat('Weight', fmtWeight(weightOf(part, def))), stat('Length', fmtLen(env.L, { precision: 1 })), stat('Width', fmtLen(env.W, { precision: 1 })), stat('Height', fmtLen(env.H, { precision: 1 }))),
+    def.params.some((p) => p.type !== 'hidden') ? section('Settings', h('div', { class: 'stack' }, def.params.map((p) => paramField(ctx, part, p, def, params[p.key]))), { fixed: true }) : null,
     section('Placement', h('div', { class: 'stack' },
-      locked ? h('div', { class: 'note' }, 'Positioned automatically by the powertrain chain. ', h('button', { class: 'link', type: 'button', onclick: () => store.commit('Unlink part', (s) => { s.parts[part.id].linked = false; }) }, 'Unlink to place it freely')) : null,
-      part.linked === false && ['cvt', 'engine'].includes(def.role) && st.powertrain.autoLink ? h('div', { class: 'note' }, 'Placed freely. ', h('button', { class: 'link', type: 'button', onclick: () => store.commit('Relink part', (s) => { s.parts[part.id].linked = true; }) }, 'Re-link to the powertrain chain')) : null,
+      locked ? h('p', { class: 'note' }, h('span', {}, 'Follows the gearbox. ', h('button', { class: 'link', type: 'button', onclick: () => store.commit('Unlink part', (s) => { s.parts[part.id].linked = false; }) }, 'Place it by hand'))) : null,
+      part.linked === false && ['cvt', 'engine'].includes(def.role) && st.powertrain.autoLink ? h('p', { class: 'note' }, h('span', {}, 'Placed by hand. ', h('button', { class: 'link', type: 'button', onclick: () => store.commit('Relink part', (s) => { s.parts[part.id].linked = true; }) }, 'Follow the gearbox again'))) : null,
       xyzRow('Position', part.pos, { idPrefix: `pp-${part.id}-pos`, onCommit: commitPos('Move part'), disabled: locked }),
-      h('div', { class: 'row xyz' }, h('span', { class: 'row-label' }, 'Rotation'), h('div', { class: 'xyz-ctl' }, [0, 1, 2].map((k) => numField({ id: `pp-${part.id}-rot-${k}`, value: part.rot[k], kind: 'ang', unit: ['RX', 'RY', 'RZ'][k], step: 5, disabled: locked, onCommit: (v) => { const r = part.rot.slice(); r[k] = v; commitRot(r); } })))),
+      h('div', { class: 'row xyz' }, h('span', { class: 'row-label' }, 'Rotation'), h('div', { class: 'xyz-ctl' }, [0, 1, 2].map((k) => numField({ id: `pp-${part.id}-rot-${k}`, value: part.rot[k], kind: 'ang', unit: 'XYZ'[k], title: `Rotation about ${'XYZ'[k]}, degrees`, step: 5, disabled: locked, onCommit: (v) => { const r = part.rot.slice(); r[k] = v; commitRot(r); } })))),
+      row('Drag to', segmented({ label: 'What dragging does', value: store.ui.gizmoMode, options: [{ value: 'translate', label: 'Move', disabled: locked }, { value: 'rotate', label: 'Rotate', disabled: locked }], onChange: (v) => { store.setUI({ gizmoMode: v }); interaction.syncGizmo(); } })),
       h('div', { class: 'btn-row wrap' },
-        h('div', { class: 'seg' }, [['translate', 'move', 'Move (W)'], ['rotate', 'rotate', 'Rotate (E)']].map(([k, ic, t]) => h('button', { type: 'button', class: `seg-btn ${store.ui.gizmoMode === k ? 'active' : ''}`, title: t, disabled: locked, onclick: () => { store.setUI({ gizmoMode: k }); interaction.syncGizmo(); } }, icon(ic, 14), t.split(' ')[0]))),
-        h('button', { class: 'btn tiny', type: 'button', disabled: locked, onclick: () => { const r = snapPartToFloor(store, part.id, A.segs); toast(r.floor ? `Resting on frame (moved ${fmtLen(r.dz)})` : 'No frame tube under this part', r.floor ? 'ok' : 'warn'); } }, icon('floor', 12), 'Rest on frame'),
-        h('button', { class: 'btn tiny', type: 'button', onclick: () => mirrorPart(store, part.id) }, icon('mirror', 12), 'Mirror copy'),
-        def.singleton ? null : h('button', { class: 'btn tiny', type: 'button', onclick: () => duplicatePart(store, part.id) }, icon('copy', 12), 'Duplicate')),
-    ), { id: 'insp-p-place' }),
-    def.params.some((p) => p.type !== 'hidden') ? section('Configuration', h('div', { class: 'stack' }, def.params.map((p) => paramField(ctx, part, p, def, params[p.key]))), { id: 'insp-p-cfg' }) : null,
-    section('Specifications', kv(specsOf(part, def)), { id: 'insp-p-specs' }),
+        h('button', { class: 'btn tiny', type: 'button', disabled: locked, onclick: () => { const r = snapPartToFloor(store, part.id, A.segs); toast(r.floor ? `Resting on frame (moved ${fmtLen(r.dz)})` : 'No frame tube under this part', r.floor ? 'ok' : 'warn'); } }, 'Rest on frame'),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => mirrorPart(store, part.id) }, 'Mirror'),
+        def.singleton ? null : h('button', { class: 'btn tiny', type: 'button', onclick: () => duplicatePart(store, part.id) }, 'Duplicate')),
+    ), { fixed: true }),
+    section('Specifications', kv(specsOf(part, def)), { id: 'insp-p-specs', open: false }),
     Object.keys(ports).length ? section('Connection points', kv(Object.entries(ports).map(([k, v]) => [k, `${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)}`])), { id: 'insp-p-ports', open: false }) : null,
-    section('Notes & options', h('div', { class: 'stack' },
+    section('Name and notes', h('div', { class: 'stack' },
       row('Name', textField({ id: `pp-${part.id}-name`, value: part.name || '', placeholder: def.name, onCommit: (v) => store.commit('Rename part', (s) => { s.parts[part.id].name = v; }) })),
-      textField({ id: `pp-${part.id}-notes`, value: part.notes || '', multiline: true, placeholder: 'Supplier, part number, owner, status…', onCommit: (v) => store.commit('Part notes', (s) => { s.parts[part.id].notes = v; }) }),
+      textField({ id: `pp-${part.id}-notes`, value: part.notes || '', multiline: true, placeholder: 'Supplier, part number, owner', onCommit: (v) => store.commit('Part notes', (s) => { s.parts[part.id].notes = v; }) }),
       checkField({ id: `pp-${part.id}-ign`, checked: part.ignoreInterference, label: 'Ignore in interference checks', onChange: (v) => store.commit('Interference option', (s) => { s.parts[part.id].ignoreInterference = v; }) }),
       h('button', { class: 'btn tiny', type: 'button', onclick: async () => {
-        const name = await promptDialog('Save to My Parts', `${partName(part, st)}`, { label: 'Saves this configuration to the library for this project.' });
+        const name = await promptDialog('Save to My Parts', `${partName(part, st)}`, { label: 'Keeps these settings in this project\'s library.' });
         if (!name) return;
         store.commit('Save to My Parts', (s) => { const key = `my.${nextId(s, 'MY')}`; s.customDefs[key] = { key, base: def.custom ? s.customDefs[part.def]?.base : part.def, name, params: { ...params } }; });
         toast(`Saved "${name}" to My Parts`, 'ok');
-      } }, icon('save', 12), 'Save to My Parts'),
-      def.notes ? h('p', { class: 'muted small' }, def.notes) : null,
+      } }, 'Save to My Parts'),
+      def.notes ? h('p', { class: 'muted' }, def.notes) : null,
     ), { id: 'insp-p-notes', open: false }));
 }
 
@@ -234,24 +227,24 @@ function renderHardpoint(ctx, sel) {
   const links = T.links.filter(([a, b]) => a === key || b === key).map(([a, b]) => {
     const o = a === key ? b : a;
     const q = axle.points[o];
-    return [`Link to ${T.points[o].label.toLowerCase()}`, fmtLen(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))];
+    return [`To ${T.points[o].label.toLowerCase()}`, fmtLen(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))];
   });
   const S = analysis().susp?.[ax];
   return h('div', { class: 'insp' },
-    header(`${ax === 'front' ? 'Front' : 'Rear'} ${d.label}`, `${T.label} · ${R ? 'right' : 'left'} side`, [pill(d.body === 'chassis' ? 'Frame mount' : d.body === 'upright' ? 'On upright / hub' : 'On control arm', d.body === 'chassis' ? 'info' : 'accent')],
-      [iconBtn('target', 'Focus (F)', () => interaction.focusSelection())]),
+    header(`${ax === 'front' ? 'Front' : 'Rear'} ${d.label[0].toLowerCase()}${d.label.slice(1)}`, `${T.label} · ${R ? 'right' : 'left'} side`, [pill(d.body === 'chassis' ? 'Frame mount' : d.body === 'upright' ? 'On the upright' : 'On the arm')],
+      [iconBtn('target', 'Zoom to it (F)', () => interaction.focusSelection())]),
     section('Position', h('div', { class: 'stack' },
-      xyzRow(R ? 'Right side' : 'Left side', shown, { idPrefix: `hp-${sel.id}`, onCommit: (v) => store.commit(`Move ${d.label}`, (s) => { s.suspension[ax].points[key] = [v[0], R ? -v[1] : v[1], v[2]].map((x) => +x.toFixed(4)); }) }),
-      h('p', { class: 'muted small' }, `Mirror (${R ? 'left' : 'right'}): ${fmtLen(p[0])}, ${fmtLen(R ? p[1] : -p[1])}, ${fmtLen(p[2])}. Drag the gizmo to move it.`)), { id: 'insp-hp-pos' }),
-    links.length ? section('Links', kv(links), { id: 'insp-hp-links' }) : null,
+      xyzRow('', shown, { idPrefix: `hp-${sel.id}`, onCommit: (v) => store.commit(`Move ${d.label}`, (s) => { s.suspension[ax].points[key] = [v[0], R ? -v[1] : v[1], v[2]].map((x) => +x.toFixed(4)); }) }),
+      h('p', { class: 'muted' }, `The ${R ? 'left' : 'right'} side follows.`)), { fixed: true }),
+    links.length ? section('Links', kv(links), { fixed: true }) : null,
     S ? section('Axle geometry', kv([
       S.stat.kpi != null ? ['KPI / caster', `${fmtAngle(S.stat.kpi)} / ${fmtAngle(S.stat.caster)}`] : null,
       ['Roll center height', fmtLen(S.stat.rcHeight)],
       ['Camber gain', `${fmtNum(S.camberGain, 2)} °/in`],
       ['Toe change over travel', fmtAngle(S.toeRange, 2)],
       ['Motion ratio', fmtNum(S.motionRatio, 2)],
-    ]), { id: 'insp-hp-geo' }) : null,
-    h('button', { class: 'btn', type: 'button', onclick: () => store.setUI({ tab: 'dynamics' }) }, 'Open in Dynamics tab'));
+    ]), { fixed: true }) : null,
+    h('button', { class: 'btn', type: 'button', onclick: () => store.setUI({ tab: 'dynamics', sub: { ...store.ui.sub, dynamics: ax } }) }, `Open ${ax} suspension`));
 }
 
 // ------------------------------------------------------------------ others
@@ -260,11 +253,11 @@ function renderRoute(ctx, sel) {
   const r = A.routes?.routes.find((x) => x.id === sel.id);
   if (!r) return null;
   return h('div', { class: 'insp' },
-    header(r.label, r.kind === 'throttle' ? 'Bowden cable, pedal → governor linkage' : 'Hydraulic circuit, master cylinder → calipers', [pill('Auto-routed', 'info')]),
+    header(r.label, r.kind === 'throttle' ? 'Bowden cable, pedal → governor linkage' : 'Hydraulic circuit, master cylinder → calipers', []),
     kv(r.kind === 'throttle'
-      ? [['Cable length', fmtLen(r.cable)], ['Bends', `${r.bends.count} (${fmtAngle(r.bends.total, 0)} total)`], ['Order', `${Math.ceil((r.cable + 6) / 6) * 6} in cable (rounded up to the next 6 in)`]]
+      ? [['Cable length', fmtLen(r.cable, { precision: 1 })], ['Bends', `${r.bends.count}, ${fmtAngle(r.bends.total, 0)} total`], ['Cable to order', `${Math.ceil((r.cable + 6) / 6) * 6} in`]]
       : [['Hard line (3/16 in)', fmtLen(r.hard)], ['Flex hose', fmtLen(r.flex)], ['Tee fittings', r.tees], ['Total', fmtLen(r.total)]]),
-    h('p', { class: 'muted small' }, 'The route follows frame tubes (shortest path, low and away from the exhaust). Move pedals, calipers, the engine or tubes and it re-routes instantly.'));
+    h('p', { class: 'muted' }, 'Follows the frame tubes, and re-routes when you move a pedal, caliper, tube or the engine.'));
 }
 
 function renderDriver(ctx) {
@@ -272,9 +265,9 @@ function renderDriver(ctx) {
   const e = A.ergo;
   if (!e?.pose) return null;
   return h('div', { class: 'insp' },
-    header(`Driver · ${e.driver.label}`, `${e.driver.summary} · posed from the seat, pedals and wheel`),
-    kv(e.clearances.map((c) => [`${c.name} → ${c.member}`, fmtLen(c.dist), c.dist < (c.name === 'helmet' ? 6 : 3) ? (c.dist < 0 ? 'bad' : 'warn') : 'ok'])),
-    h('button', { class: 'btn', type: 'button', onclick: () => ctx.store.setUI({ tab: 'ergonomics' }) }, 'Open in Ergonomics tab'));
+    header(e.driver.label, e.driver.summary),
+    kv(e.clearances.map((c) => [`${c.name[0].toUpperCase()}${c.name.slice(1)} to ${c.member}`, fmtLen(c.dist, { precision: 1 }), c.dist < (c.name === 'helmet' ? 6 : 3) ? (c.dist < 0 ? 'bad' : 'warn') : 'ok'])),
+    h('button', { class: 'btn', type: 'button', onclick: () => ctx.store.setUI({ tab: 'ergonomics' }) }, 'Edit drivers'));
 }
 
 function renderAxle(ctx, sel) {
@@ -288,7 +281,7 @@ function renderAxle(ctx, sel) {
       S ? ['Camber / toe at ride height', `${fmtAngle(S.pose0.camber, 2)} / ${fmtAngle(S.pose0.toe, 2)}`] : null,
       S ? ['Travel', `${fmtLen(ax.droop)} droop · ${fmtLen(ax.bump)} bump`] : null,
     ]),
-    h('button', { class: 'btn', type: 'button', onclick: () => store.setUI({ tab: 'dynamics' }) }, 'Edit in Dynamics tab'));
+    h('button', { class: 'btn', type: 'button', onclick: () => store.setUI({ tab: 'dynamics', sub: { ...store.ui.sub, dynamics: sel.id } }) }, `Open ${sel.id} suspension`));
 }
 
 function renderCV(ctx, sel) {

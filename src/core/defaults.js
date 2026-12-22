@@ -176,7 +176,8 @@ export function defaultUI(saved) {
     sim: { heave: 0, rack: 0, animate: false },
     prefs: { lengthFormat: 'decimal', precision: 3, theme: 'system' },
     gizmoMode: 'translate',
-    issuesOpen: true,
+    side: 'details', // right panel: 'details' | 'checks'
+    sub: { dynamics: 'layout', ergonomics: 'drivers', powertrain: 'parts' }, // open view in each subsystem panel
     issueFilter: 'all',
     drawing: null,
     measure: null,

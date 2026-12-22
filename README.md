@@ -41,41 +41,42 @@ To update the shared copy, run `npm run build:artifact`, then have Claude publis
 
 ## Design workflow: frame first
 
-A new frame — started with **File ▸ New frame from scratch**, imported from CAD, or after **Clear frame** — must pass the **stress tests** before Dynamics, Ergonomics and Powertrain unlock. Until then those tabs show a lock, the Library only offers chassis parts, and the 3D view shows the frame alone. Once every load case passes, everything unlocks; if the frame changes later, the checks tray flags the results as out of date so you re-run them. The starter car comes already passing. A team lead can turn the requirement off per project in **Settings**.
+A new frame — started with **File ▸ New empty frame**, imported from CAD, or after **Clear frame** — must pass the **stress tests** before Dynamics, Ergonomics and Powertrain unlock. Until then those tabs show a lock, the Library only offers chassis parts, and the 3D view shows the frame alone. Once every load case passes, everything unlocks; if the frame changes later, the design checks flag the results as out of date so you re-run them. The starter car comes already passing. A team lead can turn the requirement off per project in **Settings**.
 
 ## What each tab does
 
 | Tab | What you do there |
 | --- | --- |
-| **Chassis ▸ Build frame** | Draw the frame point by point with the Tube tool: click joints or grid points, or type an exact length + elevation + plan angle, ΔXYZ or absolute XYZ. Mirror builds both sides. Select a joint to see (and set) every included angle between tubes; select a tube to set its exact length, angles, profile (OD × wall, material) and member role (RRH, RHO, SIM, FBM…). Cut list export includes coping angles at each end. |
+| **Chassis ▸ Build** | Draw the frame point by point with the Tube tool: click joints or grid points, or type an exact length + elevation + plan angle, ΔXYZ or absolute XYZ. Mirror builds both sides. Select a joint to see (and set) every included angle between tubes; select a tube to set its exact length, angles, profile (OD × wall, material) and member role (RRH, RHO, SIM, FBM…). Cut list export includes coping angles at each end. |
 | **Chassis ▸ Stress test** | Runs Baja impact cases on the frame: front, rear, left and right side, rollover onto the roof, rollover onto a roof corner (45°), hard landing through the front suspension, and torsion (one wheel up, reports torsional stiffness in lb·ft/deg). Add your own impact at any joint or tube from any direction. Tubes are colored by factor of safety, with load arrows, held joints and the exaggerated deflected shape; click a tube for its forces, von Mises stress, yield and buckling factors of safety. |
-| **Chassis ▸ Import CAD** | Bring in a frame from SolidWorks. Each tube body becomes an editable tube with its measured length, OD and wall; bent tubes are split into their straight runs with a joint at each bend's virtual sharp; joints are rebuilt where the tubes meet; left/right twins are paired for mirror editing. The original geometry stays as a translucent reference (plates, gussets and brackets are shown in orange as reference only). Drop a file on the 3D view or use **File ▸ Import chassis from CAD**. |
-| **Dynamics** | Front double A-arm and rear trailing arm + camber links (switchable per axle). Type hardpoints or drag them in 3D. Pick tires, shocks, calipers, rotors, uprights and the steering rack. The suspension is solved through bump, droop and steering: camber/toe curves, KPI, caster, scrub, trail, roll centers, bump steer, Ackermann, turning circle, motion ratio and shock stroke usage. |
-| **Ergonomics** | Add each driver on your team by name, height, weight and gender. Body lengths are estimated from those, or type in values measured on the driver. Pick a seat and shell material, and place the seat, pedals and wheel. The selected driver poses itself with IK; every driver on the roster is checked for helmet and body clearance, pedal and wheel reach, and seat width, with a side-by-side fit table. Brake lines and the throttle cable route automatically along the frame. Driver's-eye camera view. |
-| **Powertrain** | Place the gearbox; with Auto-link the CVT rides on the gearbox input at its center-line angle and the engine sits on the CVT primary. CV half-shafts (and a 4WD driveshaft + front CVs if you add a front differential) are generated with length, plunge and joint angles. Gearing, top speed and launch tractive force are calculated. |
-| **Library** | All five categories — Chassis, Dynamics, Ergonomics, Powertrain, Hardware & Electrical. Hover a card for specs, drag it onto the car or click Add. Tires/shocks/brakes/racks/uprights assign to the front or rear suspension. Custom block/cylinder parts take any size, weight and spec text; **Save to My Parts** keeps a configured part in the project library. |
+| **Chassis ▸ Import** | Bring in a frame from SolidWorks. Each tube body becomes an editable tube with its measured length, OD and wall; bent tubes are split into their straight runs with a joint at each bend's virtual sharp; joints are rebuilt where the tubes meet; left/right twins are paired for mirror editing. The original geometry stays as a translucent reference (plates, gussets and brackets are shown in orange as reference only). Drop a file on the 3D view or use **File ▸ Import frame from CAD**. |
+| **Dynamics** | *Layout* sets the overall size and steering, *Front* and *Rear* hold each axle's parts, alignment and hardpoints, and *Travel* plays the motion and plots the curves. Front double A-arm and rear trailing arm + camber links (switchable per axle). Type hardpoints or drag them in 3D. Pick tires, shocks, calipers, rotors, uprights and the steering rack. The suspension is solved through bump, droop and steering: camber/toe curves, KPI, caster, scrub, trail, roll centers, bump steer, Ackermann, turning circle, motion ratio and shock stroke usage. |
+| **Ergonomics** | *Drivers*, *Cockpit* (seat and controls), *Fit* and *Lines*. Add each driver on your team by name, height, weight and gender. Body lengths are estimated from those, or type in values measured on the driver. Pick a seat and shell material, and place the seat, pedals and wheel. The selected driver poses itself with IK; every driver on the roster is checked for helmet and body clearance, pedal and wheel reach, and seat width, with a side-by-side fit table. Brake lines and the throttle cable route automatically along the frame. The **Driver** view shows what they see. |
+| **Powertrain** | *Parts* and *Performance*. Place the gearbox; while “Move the CVT and engine with the gearbox” is on, the CVT rides on the gearbox input at its center-line angle and the engine sits on the CVT primary. CV half-shafts (and a 4WD driveshaft + front CVs if you add a front differential) are generated with length, plunge and joint angles. Gearing, top speed and launch tractive force are calculated. |
+| **Library** | All five categories — Chassis, Dynamics, Ergonomics, Powertrain, Hardware & Electrical. Search or pick a category, hover a part for specs, then drag it onto the car or click Add. Each subsystem panel links to its own category. Tires/shocks/brakes/racks/uprights assign to the front or rear suspension. Custom block/cylinder parts take any size, weight and spec text; **Save to My Parts** keeps a configured part in the project library. |
 
-**Right panel (inspector):** full measurements, specs and exact editing for whatever you click. With nothing selected it shows total weight, CG, weight distribution and a weight breakdown.
+**Screen layout:** subsystems across the top, the open subsystem on the left, the car in the middle, and one panel on the right with two tabs.
 
-**Design checks (bottom tray):** re-run on every change. Click **Show** to jump to the problem, hover to highlight it, and use **Fix** buttons where the tool can correct it (e.g. tie-rod height for bump steer). Turn individual checks on/off in Settings.
+- **Details** — measurements, specs and exact editing for whatever you click. With nothing selected it shows weight, CG, overall size and weight by subsystem. Pick a part from a subsystem panel or the 3D view; this is the one place to edit it.
+- **Checks** — design checks, re-run on every change, with the number of errors and warnings on the tab. **Show in 3D** jumps to the problem, hovering highlights it, and some have a button that fixes it (e.g. tie-rod height for bump steer). Turn individual checks on or off in Settings.
 
-**View tools:** preset views (Iso/Front/Side/Top/Rear/Driver), X-ray, Focus (fades other subsystems in each tab), hover labels, section cut, layer toggles, frame coloring by role or profile, dimension lines and CG marker.
+**Over the 3D view:** camera views at the top left, **Display** at the top right (see-through parts, fading, section cut, what to show, tube colors), and the tools at the bottom. Joint, Tube and Split appear in Chassis ▸ Build.
 
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
-| V / N / T / S / M | Select · Node · Tube · Split · Measure |
+| V / N / T / S / M | Select · Joint · Tube · Split · Measure |
 | Shift (while drawing) | Snap tube angle to the angle step |
 | Esc / right-click | End tube chain · cancel tool · clear selection |
 | W / E | Move / rotate gizmo (parts) |
 | R | Rotate selected part 90° about Z |
-| F | Focus camera on selection |
+| F | Zoom to the selection |
 | Del | Delete selection |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+D | Duplicate part |
 | G | Toggle grid snap |
-| X | Toggle X-ray |
+| X | See through parts |
 | 1–5 | Switch tabs |
 
 ## Importing from SolidWorks
@@ -83,7 +84,7 @@ A new frame — started with **File ▸ New frame from scratch**, imported from 
 SolidWorks part and assembly files (`.SLDPRT`, `.SLDASM`) are a closed format that only SolidWorks can read, so export a neutral copy first:
 
 1. In SolidWorks: **File ▸ Save As…**, set **Save as type** to **STEP AP214 (\*.step)**.
-2. In the designer: **Chassis ▸ Import CAD** and choose the `.step` (or drop it on the 3D view).
+2. In the designer: **Chassis ▸ Import** and choose the `.step` (or drop it on the 3D view).
 3. Check the preview — units come from the STEP file; the up axis (SolidWorks is Y-up) and the front of the car are detected and can be flipped — then **Import**.
 
 Weldment frames convert best: SolidWorks exports each structural member as its own solid. Also accepted: IGES, STL, OBJ, and a CSV of tube end points (`X1,Y1,Z1,X2,Y2,Z2,OD,Wall,Role` — the format **Export ▸ Tube endpoints** writes). Try it with `samples/starter-frame-solidworks-style.stl`, a SolidWorks-style export of the starter frame (millimeters, Y-up) whose roll hoop, front bracing and lower rails are bent tubes.
@@ -106,7 +107,7 @@ Tubes welded beside another tube (centerlines that pass instead of meeting) are 
 
 - **Cut list (CSV)** — every tube with profile, length (in and ft-in), weight, and the angle to each tube it meets at both ends (for coping).
 - **Bill of materials (CSV)** — parts, suspension components, routed lines, frame tubing.
-- **Chassis joints (XYZ)** — one point per line for SolidWorks *Curve Through XYZ Points* / 3D-sketch work.
+- **Joints for SolidWorks (XYZ)** — one point per line for SolidWorks *Curve Through XYZ Points* / 3D-sketch work.
 - **Tube endpoints (CSV)** and **suspension hardpoints (CSV)**.
 - **STL / GLB** 3D model (1 unit = 1 inch) and **PNG** screenshot.
 

@@ -2,13 +2,20 @@
 // drag a card onto the car (or click Add). Slot parts (tires, shocks, brakes,
 // racks, uprights) are assigned to the front or rear suspension instead.
 import { h, icon, toast, setChildren } from './dom.js';
+import { selectField } from './fields.js';
 import { CATEGORIES, allDefs, getDef, specsOf, weightOf } from '../catalog/index.js';
 import { SLOT_LABELS } from '../catalog/dynamics.js';
 import { addPart, assignSlot } from '../core/commands.js';
 import { gateLocked } from '../systems/stresstest.js';
 import { fmtWeight } from '../core/units.js';
 
-let specTip;
+/** Opens the library on one category; the subsystem panels end with it instead of repeating the cards. */
+export const libraryLink = (store, category) => h('button', { class: 'btn quiet wide-link', type: 'button', onclick: () => store.setUI({ tab: 'library', libraryCat: category }) },
+  `Add ${CATEGORIES.find((c) => c.key === category).label.toLowerCase()} parts`, icon('chevron', 14));
+
+let specTip, specTimer = 0;
+// Wait before the first spec sheet so moving down the list stays quiet; the next one is instant.
+const specSoon = (card, def, state) => { clearTimeout(specTimer); if (specTip && !specTip.hidden) showSpecTip(card, def, state); else specTimer = setTimeout(() => card.isConnected && showSpecTip(card, def, state), 450); };
 function showSpecTip(card, def, state) {
   specTip ??= document.body.appendChild(h('div', { class: 'spec-tip', role: 'tooltip' }));
   const specs = specsOf({}, def);
@@ -28,7 +35,7 @@ function showSpecTip(card, def, state) {
   specTip.style.left = `${x}px`;
   specTip.style.top = `${Math.max(8, Math.min(r.top, window.innerHeight - specTip.offsetHeight - 8))}px`;
 }
-function hideSpecTip() { if (specTip) specTip.hidden = true; }
+function hideSpecTip() { clearTimeout(specTimer); if (specTip) specTip.hidden = true; }
 
 /** Where "Add" puts a part: its usual mounting spot if the catalog gives one,
  * otherwise on the ground beside the car so it doesn't collide with anything. */
@@ -44,7 +51,7 @@ export function partCard(def, ctx) {
   const { store, analysis, interaction } = ctx;
   const w = weightOf({}, def);
   if (def.category !== 'chassis' && gateLocked(store.state)) {
-    return h('div', { class: 'card locked', title: 'Unlocks when the frame passes its stress tests' },
+    return h('div', { class: 'card locked', 'data-tip': 'Unlocks when the frame passes its stress test' },
       h('div', { class: 'card-main' },
         h('div', { class: 'card-name' }, def.name),
         h('div', { class: 'card-sub' }, def.summary || ''),
@@ -55,29 +62,29 @@ export function partCard(def, ctx) {
     ? h('div', { class: 'card-actions' },
       def.slot === 'rack'
         ? h('button', { class: 'btn tiny', type: 'button', onclick: () => { assignSlot(store, def.key, 'front'); toast(`${def.name} set as steering rack`, 'ok'); } }, 'Use')
-        : [h('button', { class: 'btn tiny', type: 'button', onclick: () => { assignSlot(store, def.key, 'front'); toast(`${def.name} → front`, 'ok'); } }, 'Front'),
-          h('button', { class: 'btn tiny', type: 'button', onclick: () => { assignSlot(store, def.key, 'rear'); toast(`${def.name} → rear`, 'ok'); } }, 'Rear')])
+        : [h('button', { class: 'btn tiny', type: 'button', onclick: () => { assignSlot(store, def.key, 'front'); toast(`${def.name} on the front`, 'ok'); } }, 'Front'),
+          h('button', { class: 'btn tiny', type: 'button', onclick: () => { assignSlot(store, def.key, 'rear'); toast(`${def.name} on the rear`, 'ok'); } }, 'Rear')])
     : h('div', { class: 'card-actions' }, h('button', {
-      class: 'btn tiny', type: 'button', title: 'Add at a default spot (or drag onto the car)',
+      class: 'btn tiny', type: 'button', 'aria-label': `Add ${def.name}`,
       onclick: () => {
         const res = addPart(store, def.key, defaultDropPoint(store.state, analysis, def), { rot: def.defaultRot || [0, 0, 0] });
-        if (res?.id) { store.select({ kind: 'part', id: res.id }); toast(res.swapped ? `Swapped in ${def.name}` : `Added ${def.name} — drag it into place or type exact coordinates`, 'ok'); }
+        if (res?.id) { store.select({ kind: 'part', id: res.id }); toast(res.swapped ? `Swapped in ${def.name}` : `Added ${def.name}. Drag it into place`, 'ok'); }
       },
-    }, icon('plus', 14), 'Add'));
+    }, 'Add'));
   const inUse = def.slot ? usedOn(store.state, def) : null;
   const card = h('div', {
     class: `card ${inUse ? 'in-use' : ''}`, draggable: 'true', tabindex: '0',
-    onmouseenter: (e) => showSpecTip(e.currentTarget, def, store.state),
-    onmouseleave: hideSpecTip,
+    onmouseenter: (e) => specSoon(e.currentTarget, def, store.state),
+    onmouseleave: () => { clearTimeout(specTimer); specTimer = setTimeout(hideSpecTip, 80); },
     onfocus: (e) => showSpecTip(e.currentTarget, def, store.state),
     onblur: hideSpecTip,
     ondragstart: (e) => { interaction.dragDef = def.key; e.dataTransfer.setData('text/plain', def.key); e.dataTransfer.effectAllowed = 'copy'; hideSpecTip(); },
     ondragend: () => { interaction.dragDef = null; interaction.overlays.setGhost(null); },
   },
   h('div', { class: 'card-main' },
-    h('div', { class: 'card-name' }, def.name, def.custom ? h('span', { class: 'pill tiny' }, 'My part') : null),
+    h('div', { class: 'card-name' }, def.name, def.custom ? h('span', { class: 'pill' }, 'My part') : null),
     h('div', { class: 'card-sub' }, def.summary || ''),
-    h('div', { class: 'card-meta' }, w ? fmtWeight(w) : '', inUse ? h('span', { class: 'pill ok tiny' }, `In use: ${inUse}`) : null)),
+    h('div', { class: 'card-meta' }, w ? fmtWeight(w) : '', inUse ? h('span', { class: 'pill ok' }, `On ${inUse}`) : null)),
   actions);
   return card;
 }
@@ -118,25 +125,18 @@ export function renderLibrary(ctx) {
   const ui = store.ui;
   const cat = ui.libraryCat || 'all';
   const filter = ui.libraryFilter || '';
-  const search = h('input', { class: 'field', type: 'search', id: 'lib-search', placeholder: 'Search parts…', value: filter, 'aria-label': 'Search parts' });
+  const search = h('input', { class: 'field', type: 'search', id: 'lib-search', placeholder: 'Search parts', value: filter, 'aria-label': 'Search parts' });
   search.addEventListener('input', () => { store.ui.libraryFilter = search.value; ctx.rerender(); });
-  const chips = h('div', { class: 'chips', role: 'tablist' },
-    [{ key: 'all', label: 'All' }, ...CATEGORIES].map((c) => h('button', {
-      class: `chip ${cat === c.key ? 'active' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(cat === c.key),
-      onclick: () => store.setUI({ libraryCat: c.key }),
-    }, c.label)));
-  const cats = CATEGORIES.filter((c) => cat === 'all' || c.key === cat);
-  const locked = gateLocked(store.state);
+  const pick = selectField({ id: 'lib-cat', value: cat, options: [{ value: 'all', label: 'All parts' }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label }))], onChange: (v) => store.setUI({ libraryCat: v }) });
+  pick.setAttribute('aria-label', 'Category');
+  const found = CATEGORIES.filter((c) => cat === 'all' || c.key === cat).map((c) => [c, categoryCards(c.key, ctx, filter)]).filter(([, cards]) => cards.length);
   return h('div', { class: 'panel-inner' },
-    h('p', { class: 'panel-intro' }, 'Drag a part onto the car, or click Add. Hover a card for its full specs. Values are typical starting points — verify against supplier data.'),
-    locked ? h('div', { class: 'note' }, icon('lock', 14), ' Only chassis parts can be added until the frame passes its stress tests. ',
-      h('button', { class: 'link', type: 'button', onclick: () => store.setUI({ tab: 'chassis', chassisMode: 'stress' }) }, 'Go to stress tests')) : null,
-    search, chips,
-    cats.map((c) => {
-      const cards = categoryCards(c.key, ctx, filter);
-      if (!cards.length) return null;
-      return h('div', { class: 'lib-cat' }, h('h3', { class: 'cat-title' }, c.label, h('span', { class: 'muted' }, ` · ${c.blurb}`)), cards);
-    }));
+    h('div', { class: 'lib-find' }, search, pick),
+    gateLocked(store.state) ? h('p', { class: 'note' }, icon('lock', 15), h('span', {}, 'Only chassis parts can be added until the frame passes its ',
+      h('button', { class: 'link', type: 'button', onclick: () => store.setUI({ tab: 'chassis', chassisMode: 'stress' }) }, 'stress test'), '.')) : null,
+    found.map(([c, cards]) => h('section', { class: 'lib-cat' }, cat === 'all' ? h('h3', { class: 'cat-title' }, c.label) : null, cards)),
+    found.length ? h('p', { class: 'muted' }, 'Weights and sizes are typical values. Check them with your supplier.')
+      : h('div', { class: 'empty' }, h('h3', {}, 'No parts found'), h('p', {}, `Nothing matches “${filter}”.`), h('button', { class: 'btn', type: 'button', onclick: () => { store.ui.libraryFilter = ''; store.setUI({ libraryCat: 'all' }); } }, 'Clear search')));
 }
 
 export { hideSpecTip };

@@ -29,9 +29,11 @@ import { Interaction } from './view/interaction.js';
 import { CadView } from './view/cadView.js';
 import { StressView } from './view/stressView.js';
 import { createApp } from './ui/app.js';
+import { installTooltips } from './ui/dom.js';
 import { setAppearance, watchAutoAppearance } from './ui/theme.js';
 
 applyDefaultMounts();
+installTooltips();
 
 // ------------------------------------------------------------------ state
 let initial;
@@ -144,14 +146,19 @@ store.subscribe((evt) => {
     if (!evt.transient) {
       app.schedulePanel();
       app.renderTabs();
-      app.renderChips();
-      app.renderTray();
+      app.renderTopbar();
       app.renderLegend();
     }
     return;
   }
   const p = evt.patch || {};
   const has = (...keys) => keys.some((k) => k in p);
+  if (has('selection') && store.ui.selection) {
+    // Picking something shows its details, unless the pick came from the list of checks.
+    if (!has('side')) store.ui.side = 'details';
+    const s = store.ui.selection, axle = s.kind === 'hardpoint' ? s.id.split('.')[0] : s.kind === 'axle' ? s.id : null;
+    if (axle && ['front', 'rear'].includes(store.ui.sub.dynamics)) store.ui.sub = { ...store.ui.sub, dynamics: axle };
+  }
   if (has('tab', 'chassisMode')) {
     if (['node', 'tube', 'split'].includes(store.ui.tool) && (store.ui.tab !== 'chassis' || store.ui.chassisMode !== 'build')) interaction.setTool('select');
     restoreStressResults();
@@ -159,12 +166,12 @@ store.subscribe((evt) => {
   if (has('tab', 'chassisMode', 'stressView', 'selection', 'layers', 'colorBy')) rebuild();
   if (has('selection', 'hover', 'labels', 'measure', 'tab', 'layers', 'xray', 'focusMode', 'chassisMode', 'stressView')) { overlays.update(); builder.applyVisual(); }
   if (has('selection', 'gizmoMode', 'snap', 'tool')) interaction.syncGizmo();
-  if (has('selection', 'gizmoMode', 'lengthAnchor', 'tab', 'chassisMode', 'stressView')) app.scheduleInspector();
-  if (has('tab', 'tool', 'drawing', 'exactMode', 'workPlane', 'snap', 'mirror', 'activeProfile', 'activeRole', 'libraryCat', 'layers', 'selection', 'chassisMode', 'stressView')) app.schedulePanel();
+  if (has('selection', 'side', 'issueFilter', 'gizmoMode', 'lengthAnchor', 'tab', 'chassisMode', 'stressView')) app.scheduleInspector();
+  if (has('tab', 'sub', 'tool', 'drawing', 'exactMode', 'workPlane', 'snap', 'mirror', 'activeProfile', 'activeRole', 'libraryCat', 'layers', 'selection', 'chassisMode', 'stressView')) app.schedulePanel();
   if (has('tab', 'chassisMode')) app.renderTabs();
   if (has('layers', 'xray', 'focusMode', 'labels', 'colorBy')) app.renderViewbar();
   if (has('tab', 'tool', 'layers', 'colorBy', 'chassisMode', 'stressView')) app.renderLegend();
-  if (has('issuesOpen', 'issueFilter')) app.renderTray();
+  if (has('tab', 'tool', 'chassisMode')) app.renderTools();
   if (!Object.keys(p).length) app.renderAll();
 });
 

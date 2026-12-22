@@ -11,12 +11,12 @@ registerCheck({
   id: 'pt.present', category: P, label: 'Powertrain components present',
   run(st) {
     const out = [];
-    if (!byRole(st, 'engine')) out.push({ severity: 'warning', title: 'No engine placed', detail: 'Add the engine from Powertrain ▸ Engine. With Auto-link on it mounts to the CVT primary.' });
+    if (!byRole(st, 'engine')) out.push({ severity: 'warning', title: 'No engine placed', detail: 'Add the engine in Powertrain. It mounts itself to the CVT.' });
     if (!byRole(st, 'cvt')) out.push({ severity: 'warning', title: 'No CVT placed', detail: 'Add a CVT; it rides on the gearbox input shaft at its center-line angle.' });
     if (!byRole(st, 'gearbox')) out.push({ severity: 'warning', title: 'No gearbox placed', detail: 'Add a gearbox and put its output on the rear-axle line; CV axles connect automatically.' });
     const cvt = byRole(st, 'cvt');
     if (cvt && !paramsOf(cvt, getDef(cvt.def, st)).showGuard) out.push({ severity: 'info', title: 'CVT guard hidden', detail: 'A CVT guard is required on the car; keep it modeled so packaging checks see it.', targets: [{ kind: 'part', id: cvt.id }] });
-    if (!st.powertrain?.autoLink && byRole(st, 'engine') && byRole(st, 'cvt')) out.push({ severity: 'info', title: 'Powertrain auto-link is off', detail: 'Engine, CVT and gearbox are placed independently — check shaft alignment yourself.' });
+    if (!st.powertrain?.autoLink && byRole(st, 'engine') && byRole(st, 'cvt')) out.push({ severity: 'info', title: 'The engine and CVT don\'t follow the gearbox', detail: 'Engine, CVT and gearbox are placed independently — check shaft alignment yourself.' });
     return out;
   },
 });
@@ -74,7 +74,7 @@ registerCheck({
     if (!eng || !A.hull) return [];
     const obb = A.parts[eng.id]?.obb;
     if (!obb) return [];
-    if (!A.hull.containsPoint(obb.center)) return [{ severity: 'error', title: 'Engine sits outside the frame', detail: 'Move the gearbox/CVT (the engine follows when auto-linked) so the engine is inside the frame envelope.', targets: [{ kind: 'part', id: eng.id }] }];
+    if (!A.hull.containsPoint(obb.center)) return [{ severity: 'error', title: 'Engine sits outside the frame', detail: 'Move the gearbox/CVT (the engine follows) so the engine is inside the frame envelope.', targets: [{ kind: 'part', id: eng.id }] }];
     const corners = [];
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
       const p = obb.center.clone();
@@ -92,7 +92,7 @@ registerCheck({
     const seat = byRole(st, 'seat'), eng = byRole(st, 'engine');
     if (!seat || !eng) return [];
     const fw = Object.values(st.parts).filter((p) => getDef(p.def, st)?.role === 'firewall');
-    if (!fw.length) return [{ severity: 'warning', title: 'No firewall', detail: 'Add a firewall panel between the driver and the engine and fuel tank (Hardware ▸ Safety).' }];
+    if (!fw.length) return [{ severity: 'warning', title: 'No firewall', detail: 'Add a firewall panel between the driver and the engine and fuel tank, from the Library.' }];
     const hx = A.ergo?.pose?.H?.x ?? seat.pos[0];
     const ex = A.parts[eng.id]?.center?.x ?? eng.pos[0];
     const between = fw.some((p) => {

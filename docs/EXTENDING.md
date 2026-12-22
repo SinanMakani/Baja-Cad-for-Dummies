@@ -155,3 +155,11 @@ A project is one JSON object (`schema`, `meta`, `chassis`, `suspension`, `parts`
 ## Debugging
 
 `window.baja` exposes `store`, `analysis()`, `issues()` and the viewport in the browser console, e.g. `baja.analysis().susp.front.stat` or `baja.store.state.chassis.members`.
+
+## Adding to the interface
+
+- **Panel views** (the switch at the top of a subsystem panel): add a `[key, label]` pair to that panel's `subViews(...)` call and return its content for the key. The open view lives in `ui.sub`.
+- **Groups**: `section(title, content, { fixed: true })` for what people always need; `section(title, content, { id, open: false })` for the rest, which stays folded and remembers its state.
+- **Rows**: `row(label, control, { tip })`. A `tip` shows on hover; use `hint` only for text that must stay visible.
+- **Tooltips**: put `data-tip="Name (Key)"` on any control. Icon-only buttons go through `iconBtn()`, which also names them for screen readers.
+- **Style**: colors come from the tokens at the top of `src/styles.css`. The accent marks the one main action in a view, links and focus; everything else is neutral. New motion uses `--ease-out`, stays under 200 ms, and skips tab switches and shortcuts.

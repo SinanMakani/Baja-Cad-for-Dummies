@@ -9,7 +9,7 @@ registerCheck({
     const status = stressStatus(st);
     const locked = gateLocked(st);
     const s = st.stress?.settings || {};
-    const how = 'Open Chassis ▸ Stress test and run the tests.';
+    const how = 'Run the stress test in Chassis.';
     if (status === 'none') {
       return [{
         severity: locked ? 'warning' : 'info',
@@ -33,7 +33,7 @@ registerCheck({
         const yieldFail = c.minFos < s.fosYield;
         return {
           severity: 'error',
-          title: yieldFail ? `${c.name}: tube ${c.minFosMember} reaches FoS ${fmtNum(c.minFos, 2)}` : `${c.name}: tube ${c.minBuckMember} may buckle (FoS ${fmtNum(c.minBuck, 2)})`,
+          title: yieldFail ? `${c.name}: tube ${c.minFosMember} has a safety factor of ${fmtNum(c.minFos, 2)}` : `${c.name}: tube ${c.minBuckMember} may buckle, safety factor ${fmtNum(c.minBuck, 2)}`,
           detail: yieldFail
             ? `Target is ${s.fosYield}. Add a brace or gusset near that tube, shorten its span, or use a heavier wall.`
             : `Buckling target is ${s.fosBuckling}. Brace the tube at mid-length or use a larger diameter.`,

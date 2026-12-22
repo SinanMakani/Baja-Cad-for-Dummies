@@ -1,77 +1,60 @@
-import { h, icon, toast } from '../dom.js';
-import { numField, selectField, checkField, row, section, kv, pill } from '../fields.js';
-import { getDef, paramsOf } from '../../catalog/index.js';
+import { h, toast } from '../dom.js';
+import { checkField, section, subViews, kv } from '../fields.js';
+import { getDef } from '../../catalog/index.js';
 import { componentRow } from './ergonomics.js';
-import { categoryCards } from '../library.js';
+import { libraryLink } from '../library.js';
 import { fmtLen, fmtAngle, fmtNum } from '../../core/units.js';
 
-const byRole = (st, role) => Object.values(st.parts).find((p) => getDef(p.def, st)?.role === role);
-
 export function renderPowertrain(ctx) {
-  const { store, analysis } = ctx;
-  const st = store.state;
-  const A = analysis();
-  const pt = A.pt || {};
-  const setParam = (part, key, label) => (v) => store.commit(label, (s) => { s.parts[part.id].params = { ...s.parts[part.id].params, [key]: v }; });
-
-  const link = section('Integration', h('div', { class: 'stack' },
-    checkField({ id: 'pt-link', checked: st.powertrain.autoLink, label: 'Auto-link gearbox → CVT → engine', onChange: (v) => store.commit('Powertrain auto-link', (s) => { s.powertrain.autoLink = v; for (const p of Object.values(s.parts)) if (!v && p.linked) p.linked = false; else if (v && p.linked === false && ['cvt', 'engine'].includes(getDef(p.def, s)?.role)) p.linked = true; }) }),
-    h('p', { class: 'muted small' }, 'Place the gearbox; the CVT secondary rides on its input shaft at the center-line angle and the engine PTO sits in the CVT primary. CV half-shafts connect the gearbox outputs to the rear hubs automatically — add a front differential and enable the gearbox front output for a 4WD driveshaft.'),
-  ), { id: 'pt-link' });
-
-  const comps = section('Components', h('div', { class: 'stack' },
-    componentRow(ctx, 'gearbox', 'Gearbox', {
-      extra: (part, p) => h('div', { class: 'stack' },
-        h('div', { class: 'grid2' },
-          row('Ratio', numField({ id: 'gb-ratio', value: p.ratio, kind: 'num', unit: ':1', step: 0.1, onCommit: setParam(part, 'ratio', 'Gearbox ratio') })),
-          row('Input angle', numField({ id: 'gb-ang', value: p.inputAngle, kind: 'ang', step: 1, onCommit: setParam(part, 'inputAngle', 'Gearbox input angle') }))),
-        h('div', { class: 'grid2' },
-          row('Output X', numField({ id: 'gb-x', value: part.pos[0], step: 0.25, onCommit: (v) => store.commit('Gearbox position', (s) => { s.parts[part.id].pos[0] = v; }) })),
-          row('Output Z', numField({ id: 'gb-z', value: part.pos[2], step: 0.25, onCommit: (v) => store.commit('Gearbox position', (s) => { s.parts[part.id].pos[2] = v; }) }))),
-        h('div', { class: 'btn-row wrap' },
-          h('button', { class: 'btn tiny', type: 'button', onclick: () => { const wc = st.suspension.rear.points.WC; store.commit('Align gearbox to rear axle', (s) => { s.parts[part.id].pos = [wc[0], 0, wc[2]]; }); toast('Gearbox output on the rear-axle line', 'ok'); } }, 'Align output with rear axle'),
-          checkField({ id: 'gb-front', checked: p.frontOutput, label: '4WD front output', onChange: setParam(part, 'frontOutput', 'Gearbox front output') }))),
-    }),
-    componentRow(ctx, 'cvt', 'CVT', {
-      extra: (part, p) => h('div', { class: 'grid2' },
-        row('Center-line angle', numField({ id: 'cvt-ang', value: p.angle, kind: 'ang', step: 1, onCommit: setParam(part, 'angle', 'CVT angle') })),
-        row('Center distance', numField({ id: 'cvt-cd', value: p.centerDistance, step: 0.125, onCommit: setParam(part, 'centerDistance', 'CVT center distance') }))),
-    }),
-    componentRow(ctx, 'engine', 'Engine', {
-      extra: (part, p) => h('div', { class: 'grid2' },
-        row('Governed rpm', numField({ id: 'eng-rpm', value: p.governedRpm, kind: 'num', unit: 'rpm', step: 50, onCommit: setParam(part, 'governedRpm', 'Engine rpm') })),
-        row('Torque', numField({ id: 'eng-tq', value: p.torque, kind: 'num', unit: 'ft·lb', step: 0.1, onCommit: setParam(part, 'torque', 'Engine torque') }))),
-    }),
-    componentRow(ctx, 'fuelTank', 'Fuel tank', {
-      extra: (part, p) => h('div', { class: 'grid2' },
-        row('Capacity', numField({ id: 'tank-cap', value: p.capacity, kind: 'num', unit: 'gal', step: 0.05, onCommit: setParam(part, 'capacity', 'Fuel capacity') })),
-        row('Material', selectField({ id: 'tank-mat', value: p.material, options: [{ value: 'aluminum', label: 'Aluminum' }, { value: 'hdpe', label: 'HDPE' }], onChange: setParam(part, 'material', 'Fuel tank material') }))),
-    }),
-    componentRow(ctx, 'frontDiff', 'Front differential (optional, 4WD)', { swap: false }),
-    componentRow(ctx, 'airFilter', 'Remote air filter (optional)', { swap: false }),
-  ), { id: 'pt-comps' });
-
-  const g = pt.gearing;
-  const gearing = g ? section('Gearing & performance', kv([
-    ['Overall ratio (low → high)', `${fmtNum(g.low, 1)} : 1 → ${fmtNum(g.high, 1)} : 1`],
-    ['Theoretical top speed', `${fmtNum(g.topSpeed, 1)} mph`],
-    ['Launch wheel torque (total)', `${fmtNum(g.launchTorque, 0)} ft·lb`],
-    ['Launch tractive force', `${fmtNum(g.tractive, 0)} lbf`],
-    A.mass?.total ? ['Tractive force ÷ weight', `${fmtNum(g.tractive / A.mass.total, 2)} g`] : null,
-    ['Assumed driveline efficiency', `${Math.round(g.eff * 100)}%`],
-  ]), { id: 'pt-gear' }) : null;
-
-  const cvRow = (cv, name) => [`${name} ${cv.side === 'L' ? 'left' : 'right'}`, `${fmtLen(cv.length)} · plunge ${fmtLen(cv.plunge)} · ${fmtAngle(Math.max(cv.staticIn, cv.staticOut))} static / ${fmtAngle(Math.max(cv.maxIn, cv.maxOut))} max`, Math.max(cv.maxIn, cv.maxOut) > 30 ? 'warn' : ''];
-  const shafts = (pt.cv?.length || pt.driveshaft) ? section('Half-shafts & driveshaft', kv([
-    ...(pt.cv || []).map((cv) => cvRow(cv, 'Rear CV')),
-    ...(pt.frontCv || []).map((cv) => cvRow(cv, 'Front CV')),
-    pt.driveshaft ? ['Driveshaft', `${fmtLen(pt.driveshaft.length)} · ${fmtAngle(pt.driveshaft.angle)} to car axis`] : null,
-  ]), { id: 'pt-cv' }) : null;
-
+  const { store } = ctx;
   return h('div', { class: 'panel-inner' },
-    h('p', { class: 'panel-intro' }, 'Place the engine, CVT, gearbox, fuel tank and drivetrain. Linked parts snap together; checks flag CV angles, fuel-tank placement, firewall and envelope problems.'),
-    link, comps, gearing, shafts,
-    section('Powertrain parts', categoryCards('powertrain', ctx), { id: 'pt-lib', open: false }));
+    subViews(store, 'powertrain', [['parts', 'Parts'], ['performance', 'Performance']]),
+    h('div', { class: 'stack-lg' }, store.ui.sub.powertrain === 'performance' ? performanceView(ctx) : partsView(ctx)));
 }
 
-export { byRole, paramsOf, pill, icon };
+function partsView(ctx) {
+  const { store } = ctx;
+  const st = store.state;
+  const gearbox = Object.values(st.parts).find((p) => getDef(p.def, st)?.role === 'gearbox');
+  const wc = st.suspension.rear.points.WC;
+  const aligned = gearbox && Math.hypot(gearbox.pos[0] - wc[0], gearbox.pos[1], gearbox.pos[2] - wc[2]) < 0.001;
+  const align = () => { store.commit('Align gearbox to rear axle', (s) => { s.parts[gearbox.id].pos = [wc[0], 0, wc[2]]; }); toast('Gearbox output is on the rear axle', 'ok'); };
+  const setLink = (v) => store.commit('Powertrain auto-link', (s) => {
+    s.powertrain.autoLink = v;
+    for (const p of Object.values(s.parts)) if (!v && p.linked) p.linked = false; else if (v && p.linked === false && ['cvt', 'engine'].includes(getDef(p.def, s)?.role)) p.linked = true;
+  });
+  return [
+    section('Drivetrain', h('ul', { class: 'comps' }, componentRow(ctx, 'engine', 'Engine'), componentRow(ctx, 'cvt', 'CVT'), componentRow(ctx, 'gearbox', 'Gearbox'), componentRow(ctx, 'frontDiff', 'Front differential')), { fixed: true }),
+    section('Fuel and air', h('ul', { class: 'comps' }, componentRow(ctx, 'fuelTank', 'Fuel tank'), componentRow(ctx, 'airFilter', 'Remote air filter')), { fixed: true }),
+    section('Placement', h('div', { class: 'stack' },
+      checkField({ id: 'pt-link', checked: st.powertrain.autoLink, label: 'Move the CVT and engine with the gearbox', onChange: setLink }),
+      gearbox && !aligned ? h('button', { class: 'btn', type: 'button', onclick: align }, 'Line up gearbox with rear axle') : null), { fixed: true }),
+    libraryLink(store, 'powertrain')];
+}
+
+function performanceView(ctx) {
+  const A = ctx.analysis();
+  const pt = A.pt || {}, g = pt.gearing;
+  // The two sides normally match, so they are listed once; they split up only when they differ.
+  const same = (a, b) => ['length', 'plunge', 'staticIn', 'staticOut', 'maxIn', 'maxOut'].every((k) => Math.abs(a[k] - b[k]) < 0.005);
+  const shafts = (list, end) => (list?.length === 2 && same(...list) ? [shaft(list[0], `${end} half-shafts`)] : (list || []).map((cv) => shaft(cv, `${end} ${cv.side === 'L' ? 'left' : 'right'} half-shaft`)));
+  const shaft = (cv, title) => {
+    const max = Math.max(cv.maxIn, cv.maxOut);
+    return section(title, kv([
+      ['Length', fmtLen(cv.length, { precision: 2 })], ['Plunge', fmtLen(cv.plunge, { precision: 2 })],
+      ['Joint angle, at rest', fmtAngle(Math.max(cv.staticIn, cv.staticOut))], ['Joint angle, most', fmtAngle(max), max > 30 ? 'warn' : '']]), { fixed: true });
+  };
+  if (!g && !pt.cv?.length) return h('div', { class: 'empty' }, h('h3', {}, 'Nothing to calculate yet'), h('p', {}, 'Add an engine, CVT and gearbox in Parts.'));
+  return [
+    g ? section('Gearing', kv([
+      ['Top speed', `${fmtNum(g.topSpeed, 1)} mph`],
+      ['Pull at launch', `${fmtNum(g.tractive, 0)} lbf`],
+      A.mass?.total ? ['Pull compared to weight', `${fmtNum(g.tractive / A.mass.total, 2)} g`] : null,
+      ['Wheel torque at launch', `${fmtNum(g.launchTorque, 0)} ft·lb`],
+      ['Overall ratio, low to high', `${fmtNum(g.low, 1)} to ${fmtNum(g.high, 1)}`],
+      ['Assumed efficiency', `${Math.round(g.eff * 100)}%`],
+    ]), { fixed: true }) : null,
+    ...shafts(pt.cv, 'Rear'),
+    ...shafts(pt.frontCv, 'Front'),
+    pt.driveshaft ? section('Driveshaft', kv([['Length', fmtLen(pt.driveshaft.length, { precision: 2 })], ['Angle to car', fmtAngle(pt.driveshaft.angle)]]), { fixed: true }) : null];
+}

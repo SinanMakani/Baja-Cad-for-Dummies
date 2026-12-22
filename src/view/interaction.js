@@ -271,7 +271,7 @@ export class Interaction {
     const cp = this.cursorPoint(ev);
     if (!cp || cp.node) return;
     let id;
-    this.store.commit('Add node', (st) => { id = addNode(st, arr(cp.p), { mirror: this.ui.mirror }); });
+    this.store.commit('Add joint', (st) => { id = addNode(st, arr(cp.p), { mirror: this.ui.mirror }); });
     toast(`Node ${id} at (${cp.p.toArray().map((v) => v.toFixed(2)).join(', ')}) in`, 'ok', 1600);
   }
 
@@ -393,7 +393,7 @@ export class Interaction {
 
   gizmoStart() {
     const sel = this.ui.selection;
-    this.store.beginGesture(sel.kind === 'part' ? `Move ${partName(this.st.parts[sel.id], this.st)}` : sel.kind === 'node' ? `Move node ${sel.id}` : `Move ${sel.id}`);
+    this.store.beginGesture(sel.kind === 'part' ? `Move ${partName(this.st.parts[sel.id], this.st)}` : sel.kind === 'node' ? `Move joint ${sel.id}` : `Move ${sel.id}`);
   }
 
   gizmoChange() {
@@ -466,7 +466,7 @@ export class Interaction {
     const def = getDef(key, this.st);
     const p = this.dropPoint(e);
     if (!def || !p) return;
-    const lockedMsg = 'Only chassis parts can be added until the frame passes its stress tests (Chassis ▸ Stress test).';
+    const lockedMsg = 'Only chassis parts can be added until the frame passes its stress test.';
     if (def.slot) {
       const ax = def.slot === 'rack' ? 'front' : this.nearestAxle(p);
       if (assignSlot(this.store, key, ax)) toast(`${def.name} → ${ax} ${SLOT_LABELS[def.slot].toLowerCase()}`, 'ok');

@@ -56,7 +56,7 @@ registerCheck({
 });
 
 registerCheck({
-  id: 'chassis.dangling', category: C, label: 'Dangling / loose nodes',
+  id: 'chassis.dangling', category: C, label: 'Loose joints and tube ends',
   run(st) {
     const dangling = [], isolated = [];
     for (const id of Object.keys(st.chassis.nodes)) {
@@ -71,9 +71,9 @@ registerCheck({
       targets: dangling.map((id) => ({ kind: 'node', id })),
     });
     if (isolated.length) out.push({
-      severity: 'info', title: `${plural(isolated.length, 'loose node')} with no tubes`,
+      severity: 'info', title: `${plural(isolated.length, 'loose joint')} with no tubes`,
       detail: 'Delete them or draw tubes to them.', targets: isolated.map((id) => ({ kind: 'node', id })),
-      fix: { label: 'Delete loose nodes', apply: (s) => { for (const id of isolated) delete s.chassis.nodes[id]; } },
+      fix: { label: 'Delete loose joints', apply: (s) => { for (const id of isolated) delete s.chassis.nodes[id]; } },
     });
     return out;
   },
@@ -85,7 +85,7 @@ registerCheck({
     const out = [];
     for (const id of Object.keys(st.chassis.members)) {
       const info = memberInfo(st, id);
-      if (info.length < 1.0) out.push({ severity: 'warning', title: `Tube ${id} is only ${fmtLen(info.length)} long`, detail: 'Tubes this short are hard to cope and weld. Merge the nodes or use a plate/gusset.', targets: [{ kind: 'member', id }] });
+      if (info.length < 1.0) out.push({ severity: 'warning', title: `Tube ${id} is only ${fmtLen(info.length)} long`, detail: 'Tubes this short are hard to cope and weld. Merge the joints or use a plate/gusset.', targets: [{ kind: 'member', id }] });
     }
     return out;
   },
@@ -120,7 +120,7 @@ registerCheck({
         if (m.a === nid || m.b === nid) continue;
         const r = segPoint(p, s.a, s.b);
         if (r.t > 0.02 && r.t < 0.98 && r.dist < s.r + 0.4) {
-          out.push({ severity: 'warning', title: `Node ${nid} touches tube ${s.id} without a joint`, detail: `It is ${fmtLen(r.dist)} from the tube axis. Split ${s.id} at the node (Chassis ▸ Split) or move the node so the joint is intentional.`, targets: [{ kind: 'node', id: nid }, { kind: 'member', id: s.id }] });
+          out.push({ severity: 'warning', title: `Joint ${nid} touches tube ${s.id} but isn’t joined to it`, detail: `It is ${fmtLen(r.dist)} from the tube axis. Split ${s.id} there with the Split tool or move it so the joint is intentional.`, targets: [{ kind: 'node', id: nid }, { kind: 'member', id: s.id }] });
         }
       }
     }
@@ -130,7 +130,7 @@ registerCheck({
         if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
         const d = segSegDist(segs[i].a, segs[i].b, segs[k].a, segs[k].b);
         if (d < (segs[i].r + segs[k].r) * 0.9) {
-          out.push({ severity: 'warning', title: `Tubes ${segs[i].id} and ${segs[k].id} cross without a joint`, detail: `Their centerlines pass ${fmtLen(d)} apart. Add a shared node or re-route one tube.`, targets: [{ kind: 'member', id: segs[i].id }, { kind: 'member', id: segs[k].id }] });
+          out.push({ severity: 'warning', title: `Tubes ${segs[i].id} and ${segs[k].id} cross without a joint`, detail: `Their centerlines pass ${fmtLen(d)} apart. Split both where they meet, or re-route one.`, targets: [{ kind: 'member', id: segs[i].id }, { kind: 'member', id: segs[k].id }] });
         }
       }
     }
@@ -151,7 +151,7 @@ registerCheck({
 registerCheck({
   id: 'chassis.roles', category: C, label: 'Required frame members tagged',
   run(st) {
-    if (!Object.keys(st.chassis.members).length) return [{ severity: 'info', title: 'No frame yet', detail: 'Use the Chassis tab: load the starter frame or draw tubes node by node.' }];
+    if (!Object.keys(st.chassis.members).length) return [{ severity: 'info', title: 'No frame yet', detail: 'Draw tubes in Chassis, or load the starter frame.' }];
     const present = new Set(Object.values(st.chassis.members).map((m) => m.role));
     const need = ['RRH', 'RHO', 'FBM', 'LFS', 'SIM', 'LC'];
     const missing = need.filter((r) => !present.has(r));
@@ -171,6 +171,6 @@ registerCheck({
       return !centered && !lateral;
     }).map(([id]) => id);
     if (!lone.length) return [];
-    return [{ severity: 'info', title: `${plural(lone.length, 'tube')} without a mirror twin`, detail: 'Fine for diagonals and deliberate asymmetry. Turn on Mirror in the Chassis tab to draw both sides at once.', targets: lone.map((id) => ({ kind: 'member', id })) }];
+    return [{ severity: 'info', title: `${plural(lone.length, 'tube')} without a mirror twin`, detail: 'Fine for diagonals and deliberate asymmetry. Turn on “Change both sides together” in Chassis to draw both at once.', targets: lone.map((id) => ({ kind: 'member', id })) }];
   },
 });

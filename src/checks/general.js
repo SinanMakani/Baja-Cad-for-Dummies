@@ -12,13 +12,13 @@ registerCheck({
     const out = [];
     const ks = rolesOf(st, 'killSwitch');
     const loc = new Set(ks.map((p) => p.params?.location || getDef(p.def, st).params.find((x) => x.key === 'location')?.default));
-    if (!loc.has('cockpit')) out.push({ severity: 'warning', title: 'No cockpit kill switch', detail: 'Add a kill switch the belted driver can reach (Hardware ▸ Electrical).' });
+    if (!loc.has('cockpit')) out.push({ severity: 'warning', title: 'No cockpit kill switch', detail: 'Add a kill switch the belted driver can reach from the Library, under Hardware.' });
     if (!loc.has('external')) out.push({ severity: 'warning', title: 'No external kill switch', detail: 'Add a kill switch reachable from outside the car (check the rulebook for its required location).' });
-    if (!rolesOf(st, 'brakeLight').length) out.push({ severity: 'warning', title: 'No brake light', detail: 'Add a rear-facing brake light (Hardware ▸ Electrical).' });
+    if (!rolesOf(st, 'brakeLight').length) out.push({ severity: 'warning', title: 'No brake light', detail: 'Add a rear-facing brake light from the Library, under Hardware.' });
     if (!rolesOf(st, 'extinguisher').length) out.push({ severity: 'warning', title: 'No fire extinguisher', detail: 'Add a fire extinguisher with a quick-release mount (check count and rating in the rulebook).' });
     const tows = rolesOf(st, 'towPoint');
     const mid = A.susp ? (A.susp.frontX + A.susp.rearX) / 2 : 30;
-    if (!tows.some((p) => p.pos[0] > mid)) out.push({ severity: 'info', title: 'No front tow point', detail: 'Add a tow point at the front of the frame (Chassis ▸ Gussets & tabs).' });
+    if (!tows.some((p) => p.pos[0] > mid)) out.push({ severity: 'info', title: 'No front tow point', detail: 'Add a tow point at the front of the frame, from the Library.' });
     if (!tows.some((p) => p.pos[0] <= mid)) out.push({ severity: 'info', title: 'No rear tow point', detail: 'Add a tow point at the rear of the frame.' });
     return out;
   },

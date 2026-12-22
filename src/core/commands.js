@@ -65,7 +65,7 @@ export function deleteSelection(store) {
       pruneOrphans(st);
     });
   } else if (sel.kind === 'node') {
-    store.commit(`Delete node ${sel.id}`, (st) => { deleteNode(st, sel.id, { mirror }); });
+    store.commit(`Delete joint ${sel.id}`, (st) => { deleteNode(st, sel.id, { mirror }); });
   } else return false;
   store.select(null);
   return true;

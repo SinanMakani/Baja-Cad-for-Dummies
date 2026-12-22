@@ -69,6 +69,7 @@ const ICONS = {
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>',
   save: '<path d="M5 3h11l4 4v14H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/>',
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
 };
 
@@ -87,8 +88,71 @@ export function icon(name, size = 18) {
   return s;
 }
 
+/** Icon-only button. `title` names it and shows as its tooltip; a trailing "(F)" is drawn as a key. */
 export function iconBtn(name, title, onClick, { active = false, cls = '', id } = {}) {
-  return h('button', { class: `icon-btn ${active ? 'active' : ''} ${cls}`, title, 'aria-label': title, 'aria-pressed': active ? 'true' : null, onclick: onClick, id, type: 'button' }, icon(name));
+  return h('button', { class: `icon-btn ${active ? 'active' : ''} ${cls}`, 'data-tip': title, 'aria-label': title, 'aria-pressed': active ? 'true' : null, onclick: onClick, id, type: 'button' }, icon(name));
+}
+
+// ---------------------------------------------------------------- tooltips
+// One tooltip for every [data-tip] element. The first waits, so passing over a
+// toolbar stays quiet; while one is open (or just closed) the next is instant.
+export function installTooltips() {
+  const tip = document.body.appendChild(h('div', { class: 'tip', role: 'tooltip', hidden: true }));
+  let timer = 0, closedAt = 0, target = null;
+  const hide = () => {
+    clearTimeout(timer);
+    if (!tip.hidden) closedAt = performance.now();
+    tip.hidden = true;
+    target = null;
+  };
+  const show = (instant) => {
+    if (!target?.isConnected) return hide();
+    const [, text, key] = /^(.*?)(?:\s*\(([^()]{1,8})\))?$/s.exec(target.dataset.tip);
+    setChildren(tip, text, key ? h('kbd', {}, key) : null);
+    tip.classList.toggle('instant', instant);
+    tip.hidden = false;
+    const r = target.getBoundingClientRect(), w = tip.offsetWidth, th = tip.offsetHeight;
+    const above = r.bottom + th + 12 > window.innerHeight;
+    tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+    tip.style.top = `${above ? r.top - th - 8 : r.bottom + 8}px`;
+    tip.style.transformOrigin = above ? 'bottom center' : 'top center';
+  };
+  const enter = (el, focus) => {
+    if (el === target) return;
+    const instant = !tip.hidden || performance.now() - closedAt < 300;
+    hide();
+    if (!el) return;
+    target = el;
+    if (instant || focus) show(instant); else timer = setTimeout(() => show(false), 450);
+  };
+  document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') enter(e.target.closest?.('[data-tip]') || null); });
+  document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-tip]:focus-visible')) enter(e.target, true); });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('pointerdown', hide, true);
+  document.addEventListener('keydown', hide, true);
+}
+
+/** Open and close `pop` from `btn`: outside click and Escape close it. Returns close(). */
+export function popover(btn, pop, onOpen) {
+  pop.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+  const close = () => {
+    pop.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
+  btn.addEventListener('click', () => {
+    if (!pop.hidden) { close(); return; }
+    onOpen?.();
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', onKey, true);
+  });
+  return close;
 }
 
 // ---------------------------------------------------------------- toasts
@@ -97,7 +161,7 @@ export function toast(message, kind = 'info', ms = 2800) {
   toastHost ??= document.body.appendChild(h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' }));
   const t = h('div', { class: `toast toast-${kind}` }, message);
   toastHost.append(t);
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 200); }, ms);
 }
 
 // ---------------------------------------------------------------- modal
