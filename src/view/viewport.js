@@ -111,7 +111,41 @@ export class Viewport {
   render() {
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
+    if (this.dock) this._clearDock();
     this.onRender?.();
+  }
+
+  /** The tool dock drawn over the view: measurement labels move up out of its way. */
+  setDock(el) {
+    this.dock = el;
+    const ro = new ResizeObserver(() => this.requestRender());
+    for (const c of el.children) ro.observe(c);
+    this.requestRender();
+  }
+
+  _clearDock() {
+    const gap = 6;
+    const hits = (a, b) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
+    const bars = [...this.dock.querySelectorAll('.tools, .tool-hint, .readout')].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    const taken = [...bars], moving = [];
+    for (const el of this.labelRenderer.domElement.children) {
+      if (el.style.display === 'none') continue;
+      // Where the label sits before any shift from the last frame.
+      const r = el.getBoundingClientRect(), y = el._lift || 0;
+      const box = { el, left: r.left, right: r.right, top: r.top + y, bottom: r.bottom + y };
+      if (el.classList.contains('lbl-dim') && bars.some((b) => hits(box, b))) moving.push(box);
+      else {
+        taken.push(box);
+        if (y) { el._lift = 0; el.style.translate = ''; }
+      }
+    }
+    for (const box of moving) {
+      const from = box.top, h = box.bottom - box.top;
+      for (let b; (b = taken.find((t) => hits(box, t)));) { box.bottom = b.top - gap; box.top = box.bottom - h; }
+      box.el._lift = from - box.top;
+      box.el.style.translate = `0 ${-box.el._lift}px`;
+      taken.push(box);
+    }
   }
 
   resize() {

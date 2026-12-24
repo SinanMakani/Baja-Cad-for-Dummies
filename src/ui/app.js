@@ -158,7 +158,9 @@ export function createApp(ctx) {
   const viewbar = h('div', { class: 'viewbar' });
   const legend = h('div', { class: 'legend' });
   const tools = h('div', { class: 'bar tools', role: 'toolbar', 'aria-label': 'Tools' });
-  stageEl.append(tip, viewbar, legend, h('div', { class: 'dock' }, h('div', { class: 'dock-notes' }, hint, readout), tools));
+  const dock = h('div', { class: 'dock' }, h('div', { class: 'dock-notes' }, hint, readout), tools);
+  stageEl.append(tip, viewbar, legend, dock);
+  vp.setDock(dock);
   interaction.tooltip = tip;
   interaction.readout = readout;
 
